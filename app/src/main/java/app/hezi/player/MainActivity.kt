@@ -72,7 +72,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(9, 11, 16)
         window.navigationBarColor = android.graphics.Color.rgb(9, 11, 16)
-        setContent { MaterialTheme(colorScheme = darkColorScheme(\n            primary = Accent, background = AppBg, surface = SurfaceBg, onBackground = TextMain, onSurface = TextMain\n        )) { HeziPlayerApp() } }
+        setContent { MaterialTheme(colorScheme = darkColorScheme(
+            primary = Accent, background = AppBg, surface = SurfaceBg, onBackground = TextMain, onSurface = TextMain
+        )) { HeziPlayerApp() } }
     }
 }
 
