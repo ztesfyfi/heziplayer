@@ -151,34 +151,54 @@ Do not place site-specific JSON fields in UI composables or domain models. The U
 
 This milestone establishes navigation, responsive layout, screen states, reusable media components, domain contracts, and TVBox/IPTV adapter boundaries. It does not claim that source parsing or real playback is implemented.
 
-## Delivery roadmap
+## Delivery roadmap and priority
 
-### Phase 0 — Foundation (current)
-- Establish app module boundaries, normalized domain contracts, adaptive navigation, and CI build.
-- Replace fixed-width layout checks with window size classes.
-- Validate Android TV D-pad/focus behavior and phone/tablet navigation.
-- Add fake repositories and screen state handling before connecting live sources.
+The order below is intentional. Do not move IPTV live TV ahead of the VOD foundation, and do not connect real providers before the adaptive UI and screen-state contracts are stable.
 
-### Phase 1 — Core VOD and IPTV sources
-- TVBox configuration import, source/site management, categories, search, detail, episodes, and play URL resolution.
-- IPTV M3U/M3U8 and TXT import, groups, favorites, channel search, and source settings.
-- Xtream Codes provider and XMLTV EPG after basic playlist flow is stable.
-- Source validation, refresh status, and import/export.
+### Priority 1 — Adaptive framework (P0, highest)
+- Replace fixed-width and ad-hoc TV/tablet checks with Android window size classes and adaptive navigation.
+- Validate phone Bottom Navigation and touch-first cards, tablet Navigation Rail / wider layouts / two-pane detail potential, and Android TV left rail / large focus targets / D-pad operation.
+- Define visible focus states, focus restoration in scrolling rows, and predictable Back behavior.
+- Make Detail extensible: backdrop/poster, metadata, overview, source selection, and episode-list regions.
+- Establish shared Loading / Empty / Error / Content screen states for Home, Movies, Series, Search, Library, and Settings.
+- Add a FakeMediaRepository so UI and real-device interaction can be validated before live source integration.
+- Keep ViewModels and domain/repository contracts shared across form factors; adapt only presentation and input behavior.
+- Make Settings structure ready for real source, appearance, and playback preferences rather than leaving all entries inert.
+- Add image loading/cache/placeholder behavior when poster data is introduced.
+- Device validation is required. Emulator coverage is useful but is not a substitute for actual Android TV remote and target phone/tablet checks.
 
-### Phase 2 — Playback
-- Media3 direct stream playback and unified controls.
-- Playback history, resume, next episode, subtitle/audio selection, and retry/source switching.
-- Dedicated hardened WebView player surface for configured web pages.
-- Playback diagnostics and lifecycle recovery.
+### Priority 2 — TVBox configuration and first site (P0)
+- Keep all TVBox JSON, JS, Spider, request and site-specific parsing inside data/tvbox.
+- Keep domain models provider-neutral: MediaItem, MediaCategory, MediaDetail, PlaySource, Episode, and normalized PlaybackUrl.
+- Import configuration from local files and URLs; validate before saving.
+- Implement source/site enable/disable management in Settings.
+- Load and normalize categories from one simple supported site.
+- Prove the end-to-end path from configuration import to site categories and content list before expanding provider compatibility.
+- Never expose TVBox-specific fields in UI or domain models.
 
-### Phase 3 — Personal library and network media
-- Room/DataStore persistence, backup/restore, local files, SMB, and WebDAV.
-- Tablet two-pane detail and refined TV player/focus behavior.
-- Picture-in-picture and external player handoff where supported.
+### Priority 3 — Search, detail, sources, and episodes (P0)
+- Aggregate search across enabled sites with bounded concurrency, per-site failure isolation, and useful partial results.
+- Start deduplication with normalized title + year, keeping provider identity and source provenance.
+- Complete detail presentation: poster/backdrop, metadata, overview, play-source switching, and episode selection.
+- Adapt episode selection to phone lists, tablet two-pane layout, and TV large focusable horizontal/list controls.
+- Show clear playback URL resolution errors and provide a direct source/line switching path.
 
-### Phase 4 — Advanced ecosystem
-- DLNA/UPnP and Google Cast evaluation, phone-as-remote, and cross-device handoff.
-- Optional libmpv engine after compatibility and maintenance evaluation.
-- Optional profiles, parental controls, and multi-device sync.
+### Priority 4 — Native playback and persistence (P0)
+- Keep the player independent of TVBox and IPTV: it receives only normalized URL, headers, and optional subtitle tracks.
+- Implement Media3 first for supported direct streams, with bounded retry and alternate-line fallback.
+- Persist progress, favorites, and history using a stable MediaId composed from provider/source identity plus content identity; do not use a title alone as a primary key.
+- Add resume, next episode, and playback lifecycle recovery.
 
-Features are not considered complete merely because a contract or placeholder screen exists; each phase requires implementation and device-level validation.
+### Priority 5 — Library and IPTV live TV (P1 after VOD)
+- Complete favorites, history, and continue-watching using the shared local data layer.
+- Keep IPTV/EPG as an independent feature area, not coupled to VOD browsing and playback.
+- Add M3U/M3U8 and TXT import, channel/group management, then Xtream Codes and XMLTV EPG.
+- Add channel playback and live-specific UI after the native playback foundation is stable.
+
+### Later capabilities (P2)
+- Local files, SMB/WebDAV, picture-in-picture, external player handoff.
+- DLNA/UPnP, Google Cast, phone-as-remote, and cross-device handoff.
+- Optional libmpv, profiles, parental controls, and multi-device sync.
+
+A contract or placeholder screen does not mean a feature is implemented. Each priority requires working integration and device-level validation. Do not claim physical-device validation until it has actually been performed.
+
