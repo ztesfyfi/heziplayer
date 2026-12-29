@@ -305,7 +305,7 @@ private fun BrowseScreen(title: String, description: String, onOpenDetail: (Stri
     }
     Spacer(Modifier.height(24.dp))
     EmptyState(
-        title = "$title内容等待接入",
+        title = "${title}内容等待接入",
         message = "此页面将展示 TVBox 站点返回的分类、影片列表和筛选条件。解析逻辑放在数据层，界面不直接处理源格式。",
         action = "查看示例详情",
         onAction = { onOpenDetail("TVBox 内容详情示例") }
