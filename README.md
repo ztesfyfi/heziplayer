@@ -28,16 +28,19 @@ IPTV is a separate capability and will support user-provided M3U/M3U8, TXT, and 
 
 - Kotlin + Jetpack Compose.
 - Android TV launcher entry and optional Leanback support.
-- Responsive navigation rail / phone bottom navigation.
+- Material3 Window Size Class-based Compact / Medium / Expanded navigation decisions.
+- Compact phone bottom navigation; Medium/Expanded navigation rail; Android TV rail override.
+- TV/tablet two-pane Detail scaffold for Expanded windows.
+- Visible focus border and focus scaling for navigation and showcase cards.
 - Home, Movies, Series, Search, Library, and Settings destinations.
-- Detail-page interaction scaffold.
 - Shared media domain models and repository contract.
+- FakeMediaRepository sample implementation and shared Loading / Empty / Error / Content state contract.
 - TVBox provider contract for future parser integration.
 - Normalized IPTV channel/group/EPG models and source contract.
 - Unified playback request contract for native streams and WebView pages.
 - GitHub Actions debug APK build workflow.
 
-The screens currently establish layout and navigation. TVBox parsing, real content loading, database persistence, and real playback are not yet implemented. Placeholder cards are UI scaffolding, not bundled content.
+The adaptive layout and sample data contracts are now in place, but the current screens are not yet fully driven by FakeMediaRepository. TVBox parsing, real content loading, database persistence, and real playback are not yet implemented. Physical phone/tablet/Android TV validation remains outstanding. Placeholder cards are UI scaffolding, not bundled content.
 
 ## Architecture
 
