@@ -85,6 +85,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun HeziPlayerApp(widthSizeClass: WindowWidthSizeClass) {
     val config = LocalConfiguration.current
+    val television = (config.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
+        Configuration.UI_MODE_TYPE_TELEVISION
     val expanded = widthSizeClass == WindowWidthSizeClass.Expanded
     val useRail = television || widthSizeClass != WindowWidthSizeClass.Compact
     val contentHorizontalPadding = when {
@@ -92,8 +94,6 @@ private fun HeziPlayerApp(widthSizeClass: WindowWidthSizeClass) {
         expanded -> 40.dp
         else -> 28.dp
     }
-    val television = (config.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
-        Configuration.UI_MODE_TYPE_TELEVISION
     var destinationName by rememberSaveable { mutableStateOf(Destination.HOME.name) }
     var selectedTitle by rememberSaveable { mutableStateOf<String?>(null) }
     var searchText by rememberSaveable { mutableStateOf("") }
@@ -128,7 +128,7 @@ private fun HeziPlayerApp(widthSizeClass: WindowWidthSizeClass) {
                         .padding(horizontal = 20.dp, vertical = 22.dp)
                 ) {
                     if (selectedTitle != null) {
-                        DetailScreen(selectedTitle!!, onBack = { selectedTitle = null })
+                        DetailScreen(selectedTitle!!, twoPane = false, onBack = { selectedTitle = null })
                     } else {
                         DestinationScreen(destination, searchText, { searchText = it }, { selectedTitle = it })
                     }
