@@ -1,0 +1,47 @@
+# HeziPlayer product architecture
+
+## Product principle
+
+CharmingReel is the reference for the client experience and interaction model.
+TVBox remains the VOD source/configuration and parsing compatibility layer.
+
+These are separate responsibilities:
+
+- Presentation and interaction: HeziPlayer owns the adaptive TV, phone, and tablet experience.
+- Content/source compatibility: TVBox adapters own source configuration, site categories, search, detail, episode lists, play-source selection, and play URL resolution.
+- Playback: a shared playback coordinator consumes normalized media/playback models. The player must not know which TVBox site produced a URL.
+
+## UI experience to establish first
+
+- Home: featured title, continue watching, recently updated, and curated content rows.
+- Browse: movie/series categories, sorting and filtering entry points.
+- Search: one search entry with results from enabled TVBox sites.
+- Detail: poster/backdrop, metadata, overview, source/line selection, episode selection.
+- Player: playback surface and common controls, with TV remote and touch interaction.
+- Library: favorites, watch history, and resume positions.
+- Settings: TVBox source management, playback preferences, appearance, and data management.
+
+## Adaptive interaction
+
+- Android TV: left navigation rail, large focus targets, visible focus state, D-pad navigation, Back handling.
+- Phone: bottom navigation, touch-first cards, portrait and landscape layouts.
+- Tablet: navigation rail plus wider content columns; detail can use a two-pane layout.
+
+All three form factors use the same destinations, view models, domain models, and repositories. Only presentation arrangement and input behavior adapt.
+
+## TVBox boundary
+
+TVBox-specific formats must stay in the data/tvbox package:
+
+1. Parse/import TVBox configuration.
+2. Create enabled site providers.
+3. Load site categories and filters.
+4. Search sites and normalize results.
+5. Load VOD detail and play-source/episode lists.
+6. Resolve episode play IDs into URL and request headers.
+
+Do not place site-specific JSON fields in UI composables or domain models. The UI talks to MediaRepository; the TVBox implementation supplies that repository.
+
+## Scope of the framework milestone
+
+This milestone establishes navigation, responsive layout, screen states, reusable media components, domain contracts, and TVBox adapter boundaries. It does not claim that source parsing or real playback is implemented.
