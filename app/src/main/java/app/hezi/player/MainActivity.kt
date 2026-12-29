@@ -254,7 +254,7 @@ private fun HomeContent(television: Boolean) {
             columns = GridCells.Fixed(if (television) 4 else 2),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().height(if (television) 210.dp else 190.dp)
         ) {
             items(entries) { entry ->
                 Column(
