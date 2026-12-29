@@ -1,12 +1,10 @@
 package app.hezi.player.domain.playback
 
-import app.hezi.player.domain.model.PlaybackUrl
-
 /** Player-engine-independent controls exposed to the rest of the app. */
 interface PlaybackCoordinator {
     val state: PlaybackState
 
-    fun play(source: PlaybackUrl)
+    fun play(source: PlaybackSource)
     fun pause()
     fun resume()
     fun seekTo(positionMs: Long)
