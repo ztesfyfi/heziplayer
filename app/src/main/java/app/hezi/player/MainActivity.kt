@@ -82,7 +82,7 @@ class MainActivity : ComponentActivity() {
 private fun HeziPlayerApp() {
     val config = LocalConfiguration.current
     val wide = config.screenWidthDp >= 760
-    val television = config.uiMode and Configuration.UI_MODE_TYPE_MASK ==
+    val television = (config.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
         Configuration.UI_MODE_TYPE_TELEVISION
     var destinationName by rememberSaveable { mutableStateOf(Destination.HOME.name) }
     var selectedTitle by rememberSaveable { mutableStateOf<String?>(null) }
