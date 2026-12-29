@@ -78,15 +78,15 @@ class MainActivity : ComponentActivity() {
         window.navigationBarColor = android.graphics.Color.rgb(9, 11, 16)
         setContent { MaterialTheme(colorScheme = darkColorScheme(
             primary = Accent, background = AppBg, surface = SurfaceBg, onBackground = TextMain, onSurface = TextMain
-        )) { HeziPlayerApp() } }
+        )) { HeziPlayerApp(this@MainActivity) } }
     }
 }
 
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
-private fun HeziPlayerApp() {
+private fun HeziPlayerApp(activity: ComponentActivity) {
     val config = LocalConfiguration.current
-    val widthSizeClass = calculateWindowSizeClass(this@MainActivity).widthSizeClass
+    val widthSizeClass = calculateWindowSizeClass(activity).widthSizeClass
     val television = (config.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
         Configuration.UI_MODE_TYPE_TELEVISION
     val expanded = widthSizeClass == WindowWidthSizeClass.Expanded
