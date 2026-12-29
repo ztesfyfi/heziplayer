@@ -26,6 +26,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
+import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -72,16 +75,23 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(9, 11, 16)
         window.navigationBarColor = android.graphics.Color.rgb(9, 11, 16)
+        val windowSizeClass = calculateWindowSizeClass(this)
         setContent { MaterialTheme(colorScheme = darkColorScheme(
             primary = Accent, background = AppBg, surface = SurfaceBg, onBackground = TextMain, onSurface = TextMain
-        )) { HeziPlayerApp() } }
+        )) { HeziPlayerApp(windowSizeClass.widthSizeClass) } }
     }
 }
 
 @Composable
-private fun HeziPlayerApp() {
+private fun HeziPlayerApp(widthSizeClass: WindowWidthSizeClass) {
     val config = LocalConfiguration.current
-    val wide = config.screenWidthDp >= 760
+    val expanded = widthSizeClass == WindowWidthSizeClass.Expanded
+    val useRail = television || widthSizeClass != WindowWidthSizeClass.Compact
+    val contentHorizontalPadding = when {
+        television -> 44.dp
+        expanded -> 40.dp
+        else -> 28.dp
+    }
     val television = (config.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
         Configuration.UI_MODE_TYPE_TELEVISION
     var destinationName by rememberSaveable { mutableStateOf(Destination.HOME.name) }
@@ -92,7 +102,7 @@ private fun HeziPlayerApp() {
     BackHandler(enabled = selectedTitle != null) { selectedTitle = null }
 
     Surface(modifier = Modifier.fillMaxSize(), color = AppBg) {
-        if (wide || television) {
+        if (useRail) {
             Row(Modifier.fillMaxSize()) {
                 NavigationRail(
                     selected = destination,
@@ -101,10 +111,10 @@ private fun HeziPlayerApp() {
                 Column(
                     Modifier.weight(1f).fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = if (television) 44.dp else 34.dp, vertical = 28.dp)
+                        .padding(horizontal = contentHorizontalPadding, vertical = 28.dp)
                 ) {
                     if (selectedTitle != null) {
-                        DetailScreen(selectedTitle!!, onBack = { selectedTitle = null })
+                        DetailScreen(selectedTitle!!, twoPane = expanded || television, onBack = { selectedTitle = null })
                     } else {
                         DestinationScreen(destination, searchText, { searchText = it }, { selectedTitle = it })
                     }
@@ -178,7 +188,12 @@ private fun NavigationItem(
             .padding(vertical = if (compact) 0.dp else 4.dp)
             .fillMaxWidth(if (compact) 0.16f else 1f)
             .onFocusChanged { focused = it.isFocused }
-            .focusable()
+            .graphicsLayer {
+                val scale = if (focused) 1.06f else 1f
+                scaleX = scale
+                scaleY = scale
+            }
+            .border(if (focused) 1.5.dp else 0.dp, if (focused) Accent else Color.Transparent, RoundedCornerShape(13.dp))
             .clickable(onClick = onClick)
     ) {
         if (compact) {
@@ -279,8 +294,13 @@ private fun MediaRow(title: String, hint: String, onOpenDetail: (String) -> Unit
 
 @Composable
 private fun ShowcaseCard(item: Showcase, onClick: () -> Unit) {
+    var focused by rememberSaveable(item.title) { mutableStateOf(false) }
     Column(
-        Modifier.width(142.dp).clickable(onClick = onClick).focusable()
+        Modifier.width(142.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .graphicsLayer { val scale = if (focused) 1.06f else 1f; scaleX = scale; scaleY = scale }
+            .border(if (focused) 2.dp else 0.dp, if (focused) Accent else Color.Transparent, RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
     ) {
         Box(
             Modifier.fillMaxWidth().height(190.dp)
@@ -366,9 +386,40 @@ private fun SettingsCard(title: String, description: String) {
 }
 
 @Composable
-private fun DetailScreen(title: String, onBack: () -> Unit) {
+private fun DetailScreen(title: String, twoPane: Boolean, onBack: () -> Unit) {
     Text("‹  返回", color = Accent, modifier = Modifier.clickable(onClick = onBack).focusable())
     Spacer(Modifier.height(18.dp))
+    if (twoPane) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(28.dp)
+        ) {
+            Column(Modifier.weight(1f)) {
+                DetailHero(title)
+                Spacer(Modifier.height(18.dp))
+                DetailMetadata()
+            }
+            Column(Modifier.weight(1f)) {
+                DetailOverview()
+                Spacer(Modifier.height(24.dp))
+                DetailPlayback()
+            }
+        }
+    } else {
+        Column {
+            DetailHero(title)
+            Spacer(Modifier.height(18.dp))
+            DetailMetadata()
+            Spacer(Modifier.height(22.dp))
+            DetailOverview()
+            Spacer(Modifier.height(22.dp))
+            DetailPlayback()
+        }
+    }
+}
+
+@Composable
+private fun DetailHero(title: String) {
     Box(
         Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(20.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF51402D), Color(0xFF1C2430), AppBg))),
@@ -376,15 +427,27 @@ private fun DetailScreen(title: String, onBack: () -> Unit) {
     ) {
         Text(title, color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(22.dp))
     }
-    Spacer(Modifier.height(18.dp))
+}
+
+@Composable
+private fun DetailMetadata() {
     Text("影片详情", color = TextMain, fontSize = 21.sp, fontWeight = FontWeight.Bold)
     Spacer(Modifier.height(8.dp))
     Text("年份 · 类型 · 评分 · 来源站点", color = TextMuted, fontSize = 12.sp)
-    Spacer(Modifier.height(18.dp))
+}
+
+@Composable
+private fun DetailOverview() {
     Text("内容简介", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(6.dp))
-    Text("影片简介、演职员和其他元数据由 TVBox 站点详情接口提供。不同站点的数据会先统一映射，再由此页面展示。", color = TextMuted, fontSize = 13.sp, lineHeight = 21.sp)
-    Spacer(Modifier.height(22.dp))
+    Text(
+        "影片简介、演职员和其他元数据由 TVBox 站点详情接口提供。不同站点的数据会先统一映射，再由此页面展示。",
+        color = TextMuted, fontSize = 13.sp, lineHeight = 21.sp
+    )
+}
+
+@Composable
+private fun DetailPlayback() {
     Text("播放线路", color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(10.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -397,7 +460,6 @@ private fun DetailScreen(title: String, onBack: () -> Unit) {
     Spacer(Modifier.height(10.dp))
     Text("剧集列表将在 TVBox 详情与播放源接口接入后显示。", color = TextMuted, fontSize = 12.sp)
 }
-
 @Composable
 private fun FilterPill(label: String) {
     Box(
