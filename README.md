@@ -44,8 +44,10 @@ The screens currently establish layout and navigation. TVBox parsing, real conte
 - `ui`: adaptive presentation and navigation.
 - `domain`: normalized media models and repository contracts.
 - `data/tvbox`: TVBox configuration/site/parser adapters.
-- `playback` (planned): playback coordinator and player engines.
-- `storage` (planned): local database for favorites, history, and progress.
+- `data/iptv`: IPTV playlist/provider adapters and EPG integration.
+- `data/local` and `data/network` (planned): local media, SMB, and WebDAV adapters.
+- `playback` (planned): unified coordinator with Media3, dedicated WebView, and optional future engines.
+- `storage` (planned): Room/DataStore for favorites, history, progress, source settings, and EPG cache.
 
 See [Product Architecture](docs/PRODUCT_ARCHITECTURE.md).
 
@@ -59,14 +61,32 @@ gradle :app:assembleDebug
 
 APK output: `app/build/outputs/apk/debug/app-debug.apk`
 
-## Roadmap
+## Product roadmap
 
-1. Complete and validate the adaptive client framework on TV, phone, and tablet.
-2. Connect TVBox configuration and site adapters to the domain repository.
-3. Implement cross-site search, VOD details, play-source and episode selection.
-4. Implement IPTV playlist imports, channel groups, and EPG as a separate source capability.
-5. Integrate Media3 native playback and dedicated WebView page playback.
-6. Persist watch progress, favorites, and history.
+### Phase 0 — Foundation
+- Adaptive TV/phone/tablet layouts, D-pad focus and navigation.
+- Normalized domain contracts, fake repositories, screen states, and CI validation.
+
+### Phase 1 — VOD and IPTV sources
+- TVBox configuration/site management, categories, search, detail, episodes, and play URL resolution.
+- IPTV M3U/M3U8 and TXT import, channel groups, favorites, search, and source management.
+- Xtream Codes and XMLTV EPG integration after the basic playlist flow.
+
+### Phase 2 — Playback
+- Media3 native stream playback and unified controls.
+- Resume, episode autoplay, subtitles/audio tracks, retries, and source switching.
+- Dedicated hardened WebView playback for explicitly configured web player pages.
+- Playback diagnostics and lifecycle recovery.
+
+### Phase 3 — Library and network media
+- Room/DataStore persistence, backup/restore, local files, SMB, and WebDAV.
+- Picture-in-picture and external player handoff where supported.
+
+### Phase 4 — Advanced capabilities
+- DLNA/UPnP, Google Cast evaluation, phone-as-remote, and cross-device handoff.
+- Optional libmpv engine, profiles, parental controls, and multi-device sync.
+
+A contract or placeholder screen does not mean a feature is implemented. Each phase requires working integration and device-level validation.
 
 ## Legal and privacy
 
