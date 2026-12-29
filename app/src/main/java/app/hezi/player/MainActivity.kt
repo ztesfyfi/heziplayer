@@ -24,7 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialTheme\nimport androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -71,7 +71,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(9, 11, 16)
         window.navigationBarColor = android.graphics.Color.rgb(9, 11, 16)
-        setContent { MaterialTheme { HeziPlayerApp() } }
+        setContent { MaterialTheme(colorScheme = darkColorScheme(\n            primary = Accent, background = AppBg, surface = SurfaceBg, onBackground = TextMain, onSurface = TextMain\n        )) { HeziPlayerApp() } }
     }
 }
 
@@ -153,7 +153,7 @@ private fun BottomNavigation(selected: Destination, onSelect: (Destination) -> U
         Modifier.fillMaxWidth().background(SurfaceBg).padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
-        listOf(Destination.HOME, Destination.MOVIES, Destination.SERIES, Destination.SEARCH, Destination.LIBRARY).forEach {
+        listOf(Destination.HOME, Destination.MOVIES, Destination.SERIES, Destination.SEARCH, Destination.LIBRARY, Destination.SETTINGS).forEach {
             NavigationItem(it, selected == it, true) { onSelect(it) }
         }
     }
@@ -173,7 +173,7 @@ private fun NavigationItem(
         shape = RoundedCornerShape(13.dp),
         modifier = Modifier
             .padding(vertical = if (compact) 0.dp else 4.dp)
-            .fillMaxWidth(if (compact) 0.19f else 1f)
+            .fillMaxWidth(if (compact) 0.16f else 1f)
             .onFocusChanged { focused = it.isFocused }
             .focusable()
             .clickable(onClick = onClick)
