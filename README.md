@@ -22,6 +22,8 @@ TVBox owns source compatibility and content resolution:
 - Play sources, episode lists, and play URL resolution.
 - Site-specific parsing stays inside the TVBox data adapter, not in UI code.
 
+IPTV is a separate capability and will support user-provided M3U/M3U8, TXT, and Xtream Codes sources, plus explicitly configured web player pages. Media3 is the preferred engine for direct streams; a dedicated hardened WebView surface handles HTML5/JavaScript player pages.
+
 ## Current framework milestone
 
 - Kotlin + Jetpack Compose.
@@ -31,6 +33,8 @@ TVBox owns source compatibility and content resolution:
 - Detail-page interaction scaffold.
 - Shared media domain models and repository contract.
 - TVBox provider contract for future parser integration.
+- Normalized IPTV channel/group/EPG models and source contract.
+- Unified playback request contract for native streams and WebView pages.
 - GitHub Actions debug APK build workflow.
 
 The screens currently establish layout and navigation. TVBox parsing, real content loading, database persistence, and real playback are not yet implemented. Placeholder cards are UI scaffolding, not bundled content.
@@ -60,8 +64,9 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`
 1. Complete and validate the adaptive client framework on TV, phone, and tablet.
 2. Connect TVBox configuration and site adapters to the domain repository.
 3. Implement cross-site search, VOD details, play-source and episode selection.
-4. Integrate playback and persist watch progress.
-5. Add favorites, history, EPG/live TV only as separate source capabilities.
+4. Implement IPTV playlist imports, channel groups, and EPG as a separate source capability.
+5. Integrate Media3 native playback and dedicated WebView page playback.
+6. Persist watch progress, favorites, and history.
 
 ## Legal and privacy
 
