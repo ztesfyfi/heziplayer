@@ -1,55 +1,68 @@
 # HeziPlayer
 
-HeziPlayer is an Android media player designed for Android TV, phones, and tablets.
+An adaptive Android media client for Android TV, phones, and tablets.
 
 ## Product direction
 
-One app with adaptive interfaces and a shared playback/data layer:
+**CharmingReel is the reference for the interface and interaction experience. TVBox remains the VOD source and parsing layer.**
 
-- **Video on demand:** TVBox-style JSON configuration and compatible site adapters.
-- **Live TV:** M3U, M3U8, TXT channel lists, and Xtream Codes (XC) account support.
-- **Playback:** Media3 as the primary playback engine, with libmpv planned as an advanced engine.
-- **Personal library:** favorites, playback history, continue watching, and local media.
-- **EPG:** electronic program guide and channel matching.
-- **Adaptive UX:** remote-control navigation on TV, touch-first navigation on phones, and expanded layouts on tablets.
+HeziPlayer owns the client experience:
 
-## Current status
+- Adaptive home, browse, search, detail, library, and settings screens.
+- TV remote / D-pad navigation and focus states.
+- Touch-first phone navigation.
+- Expanded tablet layouts.
+- Shared favorites, history, and playback progress experience.
 
-The repository contains the initial Android/Compose application scaffold:
+TVBox owns source compatibility and content resolution:
 
-- Kotlin + Jetpack Compose
-- Android TV launcher entry and optional Leanback support
-- Responsive navigation for compact and wide screens
-- Initial Home, Movies, Live, Favorites, and Settings sections
-- GitHub Actions debug APK build workflow
+- TVBox configuration import and site management.
+- Site categories, filters, and search.
+- VOD detail and metadata.
+- Play sources, episode lists, and play URL resolution.
+- Site-specific parsing stays inside the TVBox data adapter, not in UI code.
 
-The current screens are a foundation only. Source parsing, playback, persistence, EPG, and production signing are not implemented yet.
+## Current framework milestone
+
+- Kotlin + Jetpack Compose.
+- Android TV launcher entry and optional Leanback support.
+- Responsive navigation rail / phone bottom navigation.
+- Home, Movies, Series, Search, Library, and Settings destinations.
+- Detail-page interaction scaffold.
+- Shared media domain models and repository contract.
+- TVBox provider contract for future parser integration.
+- GitHub Actions debug APK build workflow.
+
+The screens currently establish layout and navigation. TVBox parsing, real content loading, database persistence, and real playback are not yet implemented. Placeholder cards are UI scaffolding, not bundled content.
+
+## Architecture
+
+- `ui`: adaptive presentation and navigation.
+- `domain`: normalized media models and repository contracts.
+- `data/tvbox`: TVBox configuration/site/parser adapters.
+- `playback` (planned): playback coordinator and player engines.
+- `storage` (planned): local database for favorites, history, and progress.
+
+See [Product Architecture](docs/PRODUCT_ARCHITECTURE.md).
 
 ## Build
 
 The GitHub Actions workflow builds a debug APK with JDK 17 and Gradle 8.13.
 
-For a local build with Gradle 8.13 installed:
-
 ```bash
 gradle :app:assembleDebug
 ```
 
-APK output:
+APK output: `app/build/outputs/apk/debug/app-debug.apk`
 
-```
-app/build/outputs/apk/debug/app-debug.apk
-```
+## Roadmap
 
-## Compatibility roadmap
-
-1. Validate the adaptive app shell on Android TV, phone, and tablet.
-2. Implement IPTV playlist parsing and live playback.
-3. Implement TVBox configuration parsing and VOD adapters.
-4. Integrate and validate Media3 playback.
-5. Add EPG, favorites, history, and resume playback.
-6. Add the optional libmpv engine and local/network media support.
+1. Complete and validate the adaptive client framework on TV, phone, and tablet.
+2. Connect TVBox configuration and site adapters to the domain repository.
+3. Implement cross-site search, VOD details, play-source and episode selection.
+4. Integrate playback and persist watch progress.
+5. Add favorites, history, EPG/live TV only as separate source capabilities.
 
 ## Legal and privacy
 
-Users are responsible for the legality and authorization of media sources they configure. HeziPlayer does not bundle third-party channel lists or copyrighted media catalogs.
+Users are responsible for configuring media sources they are authorized to access. HeziPlayer does not bundle third-party channel lists or copyrighted media catalogs.
