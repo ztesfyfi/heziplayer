@@ -61,32 +61,43 @@ gradle :app:assembleDebug
 
 APK output: `app/build/outputs/apk/debug/app-debug.apk`
 
-## Product roadmap
+## Product roadmap and priorities
 
-### Phase 0 — Foundation
-- Adaptive TV/phone/tablet layouts, D-pad focus and navigation.
-- Normalized domain contracts, fake repositories, screen states, and CI validation.
+### P0 — Adaptive framework (highest priority)
+- Replace fixed-width checks with window size classes and adaptive navigation.
+- Validate phone touch navigation, tablet wide/two-pane layouts, and Android TV D-pad/focus/Back behavior on real devices.
+- Standardize Loading / Empty / Error / Content states for all main destinations.
+- Add FakeMediaRepository and shared screen state handling.
+- Keep ViewModels and domain contracts shared across phone, tablet, and TV.
+- Make Detail extensible and Settings ready for real configuration.
+- Add poster loading, caching, and placeholders as image data is connected.
 
-### Phase 1 — VOD and IPTV sources
-- TVBox configuration/site management, categories, search, detail, episodes, and play URL resolution.
-- IPTV M3U/M3U8 and TXT import, channel groups, favorites, search, and source management.
-- Xtream Codes and XMLTV EPG integration after the basic playlist flow.
+### P0 — TVBox configuration and first working site
+- Import TVBox configuration from local files and URLs.
+- Manage site enable/disable settings.
+- Normalize categories and content from one simple site end-to-end.
+- Keep provider-specific parsing and fields inside `data/tvbox`.
 
-### Phase 2 — Playback
-- Media3 native stream playback and unified controls.
-- Resume, episode autoplay, subtitles/audio tracks, retries, and source switching.
-- Dedicated hardened WebView playback for explicitly configured web player pages.
-- Playback diagnostics and lifecycle recovery.
+### P0 — Search, detail, sources, and episodes
+- Aggregate enabled-site search with partial-failure handling and initial title/year deduplication.
+- Complete detail metadata, source switching, episode selection, and clear URL-resolution errors.
+- Adapt detail/episode layouts for phone, tablet, and TV.
 
-### Phase 3 — Library and network media
-- Room/DataStore persistence, backup/restore, local files, SMB, and WebDAV.
-- Picture-in-picture and external player handoff where supported.
+### P0 — Media3 playback and persistence
+- Keep playback independent of TVBox; consume normalized URL, headers, and subtitles only.
+- Implement Media3 direct-stream playback, retry, and alternate-line fallback.
+- Persist resume position, favorites, and history using stable source/provider + content identity.
 
-### Phase 4 — Advanced capabilities
-- DLNA/UPnP, Google Cast evaluation, phone-as-remote, and cross-device handoff.
-- Optional libmpv engine, profiles, parental controls, and multi-device sync.
+### P1 — Library and IPTV live TV
+- Finish continue-watching, favorites, and history.
+- Add IPTV independently after the VOD flow is stable: M3U/M3U8 and TXT first, then Xtream Codes and XMLTV EPG.
 
-A contract or placeholder screen does not mean a feature is implemented. Each phase requires working integration and device-level validation.
+### P2 — Advanced capabilities
+- Local files, SMB/WebDAV, picture-in-picture, external player handoff.
+- DLNA/UPnP, Google Cast, phone-as-remote, and cross-device handoff.
+- Optional libmpv, profiles, parental controls, and multi-device sync.
+
+A contract or placeholder screen does not mean a feature is implemented. Each priority requires working integration and device-level validation. Do not claim physical-device validation until it has actually been performed.
 
 ## Legal and privacy
 
