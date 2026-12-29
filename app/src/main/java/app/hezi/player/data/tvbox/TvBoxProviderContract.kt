@@ -1,0 +1,38 @@
+package app.hezi.player.data.tvbox
+
+/**
+ * TVBox remains the source and parsing compatibility layer.
+ * Keep TVBox-specific JSON keys and parsing rules inside this package.
+ */
+interface TvBoxProvider {
+    val providerId: String
+    val displayName: String
+
+    suspend fun loadCategories(): List<TvBoxCategory>
+    suspend fun search(keyword: String): List<TvBoxVod>
+    suspend fun loadDetail(vodId: String): TvBoxVodDetail
+    suspend fun loadPlayUrl(flag: String, playId: String): TvBoxPlayResult
+}
+
+data class TvBoxCategory(val id: String, val name: String)
+
+data class TvBoxVod(
+    val id: String,
+    val name: String,
+    val poster: String? = null,
+    val remarks: String? = null
+)
+
+data class TvBoxVodDetail(
+    val id: String,
+    val name: String,
+    val poster: String? = null,
+    val content: String = "",
+    val playSources: List<TvBoxPlaySource> = emptyList()
+)
+
+data class TvBoxPlaySource(val name: String, val episodes: List<TvBoxEpisode>)
+
+data class TvBoxEpisode(val name: String, val playId: String)
+
+data class TvBoxPlayResult(val url: String, val headers: Map<String, String> = emptyMap())
