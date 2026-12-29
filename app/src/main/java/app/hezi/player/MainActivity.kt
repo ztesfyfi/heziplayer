@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.material3.OutlinedTextField
@@ -75,16 +76,17 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(9, 11, 16)
         window.navigationBarColor = android.graphics.Color.rgb(9, 11, 16)
-        val windowSizeClass = calculateWindowSizeClass(this)
         setContent { MaterialTheme(colorScheme = darkColorScheme(
             primary = Accent, background = AppBg, surface = SurfaceBg, onBackground = TextMain, onSurface = TextMain
-        )) { HeziPlayerApp(windowSizeClass.widthSizeClass) } }
+        )) { HeziPlayerApp() } }
     }
 }
 
+@OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
-private fun HeziPlayerApp(widthSizeClass: WindowWidthSizeClass) {
+private fun HeziPlayerApp() {
     val config = LocalConfiguration.current
+    val widthSizeClass = calculateWindowSizeClass(this@MainActivity).widthSizeClass
     val television = (config.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
         Configuration.UI_MODE_TYPE_TELEVISION
     val expanded = widthSizeClass == WindowWidthSizeClass.Expanded
