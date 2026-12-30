@@ -56,6 +56,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.hezi.player.data.tvbox.MediaHubSubscriptionRepository
+import app.hezi.player.data.tvbox.SubscriptionRefreshResult
 import app.hezi.player.data.tvbox.TvBoxConfigRepository
 import app.hezi.player.domain.playback.WebPlayerUrlTemplate
 import app.hezi.player.domain.model.MediaItem
@@ -83,6 +85,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.net.URI
 import org.json.JSONObject
 import app.hezi.player.ui.theme.*
 
@@ -90,11 +93,15 @@ import app.hezi.player.ui.theme.*
 internal fun SettingsScreen() {
     val context = LocalContext.current
     val repository: TvBoxConfigRepository = koinInject()
+    val subscriptionRepository: MediaHubSubscriptionRepository = koinInject()
+    val subscriptions by subscriptionRepository.observeSubscriptions().collectAsStateWithLifecycle(initialValue = emptyList())
     val settingsViewModel: SettingsViewModel = koinViewModel()
     val preferences by settingsViewModel.preferences.collectAsStateWithLifecycle()
     val sites by repository.observeSites().collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
     var configUrl by rememberSaveable { mutableStateOf("") }
+    var subscriptionName by rememberSaveable { mutableStateOf("") }
+    var subscriptionUrl by rememberSaveable { mutableStateOf("") }
     var status by rememberSaveable { mutableStateOf("") }
     var webPlayerTemplate by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(preferences.webPlayerUrlTemplate) { webPlayerTemplate = preferences.webPlayerUrlTemplate }
