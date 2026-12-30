@@ -40,8 +40,8 @@ class XmlTvEpgParser {
                     "programme" -> {
                         programme = ProgrammeBuilder(
                             channelId = parser.getAttributeValue(null, "channel")?.trim().orEmpty(),
-                            start = parseXmlTvTime(parser.getAttributeValue(null, "start").orEmpty()),
-                            end = parseXmlTvTime(parser.getAttributeValue(null, "stop").orEmpty())
+                            startMs = parseXmlTvTime(parser.getAttributeValue(null, "start").orEmpty()),
+                            endMs = parseXmlTvTime(parser.getAttributeValue(null, "stop").orEmpty())
                         )
                     }
                     "title" -> if (programme != null) {
