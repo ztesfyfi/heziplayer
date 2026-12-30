@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -56,6 +57,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.hezi.player.data.tvbox.MediaHubSubscriptionRepository
+import app.hezi.player.data.tvbox.SubscriptionRefreshResult
 import app.hezi.player.data.tvbox.TvBoxConfigRepository
 import app.hezi.player.domain.playback.WebPlayerUrlTemplate
 import app.hezi.player.domain.model.MediaItem
@@ -83,6 +86,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.net.URI
 import org.json.JSONObject
 import app.hezi.player.ui.theme.*
 
@@ -90,11 +94,15 @@ import app.hezi.player.ui.theme.*
 internal fun SettingsScreen() {
     val context = LocalContext.current
     val repository: TvBoxConfigRepository = koinInject()
+    val subscriptionRepository: MediaHubSubscriptionRepository = koinInject()
+    val subscriptions by subscriptionRepository.observeSubscriptions().collectAsStateWithLifecycle(initialValue = emptyList())
     val settingsViewModel: SettingsViewModel = koinViewModel()
     val preferences by settingsViewModel.preferences.collectAsStateWithLifecycle()
     val sites by repository.observeSites().collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
     var configUrl by rememberSaveable { mutableStateOf("") }
+    var subscriptionName by rememberSaveable { mutableStateOf("") }
+    var subscriptionUrl by remember { mutableStateOf("") }
     var status by rememberSaveable { mutableStateOf("") }
     var webPlayerTemplate by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(preferences.webPlayerUrlTemplate) { webPlayerTemplate = preferences.webPlayerUrlTemplate }
@@ -118,6 +126,84 @@ internal fun SettingsScreen() {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("MediaHub 订阅", color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Text("刷新成功只替换该订阅自己的站点；手动导入和其他订阅不会受影响。", color = TextMuted, fontSize = 11.sp)
+        OutlinedTextField(
+            value = subscriptionName,
+            onValueChange = { subscriptionName = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("订阅名称") }
+        )
+        OutlinedTextField(
+            value = subscriptionUrl,
+            onValueChange = { subscriptionUrl = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("MediaHub 发布订阅地址") },
+            placeholder = { Text("http://NAS:端口/p/TOKEN.json") }
+        )
+        Button(
+            onClick = {
+                scope.launch {
+                    runCatching { subscriptionRepository.addSubscription(subscriptionName, subscriptionUrl.trim()) }
+                        .onSuccess { saved ->
+                            subscriptionName = ""
+                            subscriptionUrl = ""
+                            when (val result = subscriptionRepository.refresh(saved.id)) {
+                                is SubscriptionRefreshResult.Updated -> status = "订阅已更新：${result.sourceCount} 个站点"
+                                SubscriptionRefreshResult.NotModified -> status = "订阅内容没有变化"
+                                is SubscriptionRefreshResult.Failed -> status = result.message
+                            }
+                        }
+                        .onFailure { status = it.message ?: "添加订阅失败" }
+                }
+            },
+            enabled = subscriptionName.isNotBlank() && subscriptionUrl.isNotBlank()
+        ) { Text("添加并刷新订阅") }
+        subscriptions.forEach { subscription ->
+            Row(
+                Modifier.fillMaxWidth().background(SurfaceBg, RoundedCornerShape(12.dp)).padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(subscription.name, color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(safeSubscriptionLabel(subscription.url), color = TextMuted, fontSize = 10.sp)
+                    Text(
+                        if (subscription.lastSuccessAtEpochMs == null) "尚无成功快照" else "已有本地成功快照",
+                        color = TextMuted,
+                        fontSize = 10.sp
+                    )
+                    if (!subscription.lastError.isNullOrBlank()) {
+                        Text("上次刷新失败，仍保留旧配置", color = Accent, fontSize = 10.sp)
+                    }
+                }
+                Checkbox(
+                    checked = subscription.enabled,
+                    onCheckedChange = { enabled ->
+                        scope.launch { subscriptionRepository.setEnabled(subscription.id, enabled) }
+                    }
+                )
+                Button(onClick = {
+                    scope.launch {
+                        when (val result = subscriptionRepository.refresh(subscription.id)) {
+                            is SubscriptionRefreshResult.Updated -> status = "订阅已更新：${result.sourceCount} 个站点"
+                            SubscriptionRefreshResult.NotModified -> status = "订阅内容没有变化"
+                            is SubscriptionRefreshResult.Failed -> status = result.message
+                        }
+                    }
+                }) { Text("刷新") }
+                Text(
+                    "删除",
+                    color = TextMuted,
+                    fontSize = 11.sp,
+                    modifier = Modifier.clickable {
+                        scope.launch { subscriptionRepository.removeSubscription(subscription.id) }
+                    }.padding(6.dp)
+                )
+            }
+        }
+
         Text("TVBox 数据源管理", color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         OutlinedTextField(
             value = configUrl,
@@ -309,3 +395,12 @@ private fun SettingsCard(title: String, description: String) {
 }
 
 
+
+private fun safeSubscriptionLabel(address: String): String {
+    val uri = runCatching { URI(address) }.getOrNull()
+    return if (uri?.host.isNullOrBlank()) {
+        "MediaHub · Token 已隐藏"
+    } else {
+        "${uri?.scheme}://${uri?.host} · Token 已隐藏"
+    }
+}
