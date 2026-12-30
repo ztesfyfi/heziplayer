@@ -62,7 +62,7 @@ internal fun IptvScreen(onPlay: (IptvChannel) -> Unit) {
                     }
                     val filename = uri.lastPathSegment.orEmpty().substringAfterLast('/')
                     val format = if (filename.substringBefore('?').endsWith(".txt", true)) IptvFormat.TXT else IptvFormat.M3U
-                    viewModel.import(filename.substringAfterLast(':').ifBlank { "本地 IPTV 播放列表" }, format, content)
+                    viewModel.importPlaylist(filename.substringAfterLast(':').ifBlank { "本地 IPTV 播放列表" }, format, content)
                 }.onFailure { error ->
                     viewModel.reportImportError(error.message ?: "读取 IPTV 文件失败")
                 }
