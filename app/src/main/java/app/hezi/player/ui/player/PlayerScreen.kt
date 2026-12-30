@@ -165,19 +165,35 @@ internal fun PlayerScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("${formatTime(state.positionMs)} / ${formatTime(state.durationMs)}", color = TextMuted, fontSize = 12.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { coordinator.seekTo((state.positionMs - 10_000L).coerceAtLeast(0L)) }) { Text("-10秒") }
-                Button(onClick = { if (state.isPlaying) coordinator.pause() else coordinator.resume() }) {
-                    Text(if (state.isPlaying) "暂停" else "播放")
-                }
-                Button(onClick = { coordinator.seekTo((state.positionMs + 30_000L).coerceAtMost(state.durationMs)) }) { Text("+30秒") }
-            }
+            Text(
+                "${formatTime(seekPreview?.toLong() ?: state.positionMs)} / ${formatTime(state.durationMs)}",
+                color = TextMuted,
+                fontSize = 12.sp
+            )
             Button(onClick = {
                 val speeds = listOf(1f, 1.25f, 1.5f, 2f, 0.75f)
-                val next = speeds[(speeds.indexOf(state.playbackSpeed).takeIf { it >= 0 } ?: 0).let { (it + 1) % speeds.size }]
-                coordinator.setPlaybackSpeed(next)
+                val currentIndex = speeds.indexOfFirst { it == state.playbackSpeed }
+                    .takeIf { it >= 0 } ?: 0
+                coordinator.setPlaybackSpeed(speeds[(currentIndex + 1) % speeds.size])
             }) { Text("${state.playbackSpeed}×") }
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Button(
+                onClick = { coordinator.seekTo((state.positionMs - 10_000L).coerceAtLeast(0L)) },
+                enabled = state.durationMs > 0L
+            ) { Text("-10秒") }
+            Button(
+                onClick = { if (state.isPlaying) coordinator.pause() else coordinator.resume() },
+                enabled = state.errorMessage == null
+            ) { Text(if (state.isPlaying) "暂停" else "播放") }
+            Button(
+                onClick = { coordinator.seekTo((state.positionMs + 30_000L).coerceAtMost(state.durationMs)) },
+                enabled = state.durationMs > 0L
+            ) { Text("+30秒") }
         }
     }
 }
