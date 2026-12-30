@@ -2,7 +2,6 @@ package app.hezi.player
 
 import android.content.res.Configuration
 import android.os.Bundle
-import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -39,6 +38,7 @@ import app.hezi.player.domain.model.MediaKind
 import app.hezi.player.domain.model.PlaybackUrl
 import app.hezi.player.domain.preferences.PlayerPreferences
 import app.hezi.player.domain.preferences.PlayerPreferencesRepository
+import app.hezi.player.domain.playback.WebPlayerUrlTemplate
 import app.hezi.player.ui.components.EmptyState
 import app.hezi.player.ui.detail.DetailScreen
 import app.hezi.player.ui.home.BrowseScreen
@@ -108,8 +108,8 @@ private fun HeziPlayerApp(activity: ComponentActivity) {
         playbackUrl: PlaybackUrl
     ): PlaybackSession {
         val template = playerPreferences.webPlayerUrlTemplate
-        val webPageUrl = if (playerPreferences.defaultEngine == "WEBVIEW" && template.isNotBlank()) {
-            template.replace("{url}", Uri.encode(playbackUrl.url))
+        val webPageUrl = if (playerPreferences.defaultEngine == "WEBVIEW") {
+            WebPlayerUrlTemplate.expand(template, playbackUrl.url)
         } else null
         return PlaybackSession(mediaStableId, title, posterUrl, episodeId, episodeTitle, playbackUrl, webPageUrl)
     }
