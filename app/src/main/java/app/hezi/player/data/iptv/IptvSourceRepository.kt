@@ -1,5 +1,6 @@
 package app.hezi.player.data.iptv
 
+import android.net.Uri
 import app.hezi.player.data.local.dao.IptvSourceDao
 import app.hezi.player.data.local.entity.IptvSourceEntity
 import app.hezi.player.domain.model.IptvGroup
@@ -75,6 +76,31 @@ class IptvSourceRepository(
         val row = dao.getById(sourceId) ?: throw IllegalArgumentException("找不到 IPTV 数据源")
         check(row.enabled) { "该 IPTV 数据源已停用" }
         return parser.parse(row.content, IptvFormat.valueOf(row.format))
+    }
+
+    suspend fun importFromXtreamCodes(
+        name: String,
+        serverAddress: String,
+        username: String,
+        password: String
+    ): IptvSourceSummary {
+        require(username.isNotBlank() && password.isNotBlank()) { "Xtream Codes 用户名和密码不能为空" }
+        val server = Uri.parse(serverAddress.trim())
+        require(server.scheme.equals("https", true) && !server.host.isNullOrBlank() && server.userInfo.isNullOrBlank()) {
+            "Xtream Codes 服务端必须是有效 HTTPS 地址，且不能在 URL 中嵌入账号密码"
+        }
+        val basePath = server.path.orEmpty().trimEnd('/')
+        val playlistUrl = server.buildUpon()
+            .path(basePath + "/get.php")
+            .clearQuery()
+            .appendQueryParameter("username", username)
+            .appendQueryParameter("password", password)
+            .appendQueryParameter("type", "m3u_plus")
+            .appendQueryParameter("output", "m3u8")
+            .build().toString()
+        val playlist = fetchHttpsText(playlistUrl)
+        // Credentials are used only for this download and are never persisted.
+        return importPlaylist(name, IptvFormat.M3U, playlist)
     }
 
     suspend fun importEpgFromHttpsUrl(sourceId: String, address: String): EpgGuide {
