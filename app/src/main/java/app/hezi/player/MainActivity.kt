@@ -62,6 +62,7 @@ import app.hezi.player.domain.repository.MediaSection
 import app.hezi.player.ui.home.HomeViewModel
 import app.hezi.player.ui.detail.DetailViewModel
 import app.hezi.player.ui.search.SearchViewModel
+import app.hezi.player.ui.settings.SettingsViewModel
 import app.hezi.player.ui.library.LibraryViewModel
 import app.hezi.player.ui.state.MediaScreenState
 import org.koin.androidx.compose.koinViewModel
@@ -465,6 +466,8 @@ private fun LibraryScreen(onOpenDetail: (String) -> Unit) {
 private fun SettingsScreen() {
     val context = LocalContext.current
     val repository: TvBoxConfigRepository = koinInject()
+    val settingsViewModel: SettingsViewModel = koinViewModel()
+    val preferences by settingsViewModel.preferences.collectAsStateWithLifecycle()
     val sites by repository.observeSites().collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
     var configUrl by rememberSaveable { mutableStateOf("") }
@@ -534,6 +537,46 @@ private fun SettingsScreen() {
         if (status.isNotBlank()) {
             Text(status, color = Accent, fontSize = 12.sp)
         }
+        Text("播放偏好", color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Text("默认播放内核", color = TextMuted, fontSize = 12.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("AUTO", "MEDIA3", "WEBVIEW").forEach { engine ->
+                PreferenceChip(engine, preferences.defaultEngine == engine) {
+                    settingsViewModel.setEngine(engine)
+                }
+            }
+        }
+        Text("默认倍速", color = TextMuted, fontSize = 12.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f).forEach { speed ->
+                PreferenceChip("${speed}x", preferences.playbackSpeed == speed) {
+                    settingsViewModel.setPlaybackSpeed(speed)
+                }
+            }
+        }
+        Text("字幕大小", color = TextMuted, fontSize = 12.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0.8f, 1.0f, 1.2f, 1.5f).forEach { scale ->
+                PreferenceChip("${(scale * 100).toInt()}%", preferences.subtitleScale == scale) {
+                    settingsViewModel.setSubtitleScale(scale)
+                }
+            }
+        }
+        Checkbox(
+            checked = preferences.subtitlesEnabled,
+            onCheckedChange = settingsViewModel::setSubtitlesEnabled
+        )
+        Text("默认启用字幕", color = TextMain, fontSize = 12.sp)
+        Checkbox(
+            checked = preferences.rememberPlaybackPosition,
+            onCheckedChange = settingsViewModel::setRememberPlayback
+        )
+        Text("记住播放进度", color = TextMain, fontSize = 12.sp)
+        Checkbox(
+            checked = preferences.autoPlayNextEpisode,
+            onCheckedChange = settingsViewModel::setAutoPlayNext
+        )
+        Text("自动播放下一集", color = TextMain, fontSize = 12.sp)
         Text("已保存站点（${sites.size}）", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         if (sites.isEmpty()) {
             Text("尚未导入站点。当前支持 type=1 的 MacCMS 风格 JSON API。", color = TextMuted, fontSize = 12.sp)
@@ -568,6 +611,21 @@ private fun SettingsScreen() {
         SettingsCard("数据管理", "收藏、历史记录、配置备份与恢复")
         SettingsCard("关于 HeziPlayer", "版本信息、开源许可与项目说明")
     }
+}
+
+@Composable
+private fun PreferenceChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Text(
+        label,
+        color = if (selected) Accent else TextMuted,
+        fontSize = 11.sp,
+        modifier = Modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (selected) Color(0xFF332B1F) else SurfaceBg)
+            .border(1.dp, if (selected) Accent else Color(0xFF343C49), RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    )
 }
 
 @Composable
