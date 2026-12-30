@@ -89,8 +89,8 @@ class IptvSourceRepository(
         return IptvSourceSummary(id, safeName, format, true, groups.size, groups.sumOf { it.channels.size })
     }
 
-    suspend fun importFromHttpsUrl(name: String, address: String, format: IptvFormat): IptvSourceSummary {
-        val content = fetchHttpsText(address, "下载 IPTV 播放列表失败", 20_000)
+    suspend fun importFromUrl(name: String, address: String, format: IptvFormat): IptvSourceSummary {
+        val content = fetchConfiguredText(address, "下载 IPTV 播放列表失败", 20_000)
         return importPlaylist(name, format, content)
     }
 
@@ -108,8 +108,11 @@ class IptvSourceRepository(
     ): IptvSourceSummary {
         require(username.isNotBlank() && password.isNotBlank()) { "Xtream Codes 用户名和密码不能为空" }
         val server = Uri.parse(serverAddress.trim())
-        require(server.scheme.equals("https", true) && !server.host.isNullOrBlank() && server.userInfo.isNullOrBlank()) {
-            "Xtream Codes 服务端必须是有效 HTTPS 地址，且不能在 URL 中嵌入账号密码"
+        require(
+            (server.scheme.equals("https", true) || server.scheme.equals("http", true)) &&
+                !server.host.isNullOrBlank() && server.userInfo.isNullOrBlank()
+        ) {
+            "Xtream Codes 服务端必须是有效 HTTP(S) 地址，且不能在 URL 中嵌入账号密码"
         }
         val basePath = server.path.orEmpty().trimEnd('/')
         val playlistUrl = server.buildUpon()
@@ -120,14 +123,14 @@ class IptvSourceRepository(
             .appendQueryParameter("type", "m3u_plus")
             .appendQueryParameter("output", "m3u8")
             .build().toString()
-        val playlist = fetchHttpsText(playlistUrl, "下载 Xtream Codes 播放列表失败", 30_000)
+        val playlist = fetchConfiguredText(playlistUrl, "下载 Xtream Codes 播放列表失败", 30_000)
         // Xtream credentials may be embedded in returned stream URLs. The playlist is stored locally
         // to keep channels playable; Android app backup is disabled to avoid cloud backup exposure.
         return importPlaylist(name, IptvFormat.M3U, playlist)
     }
 
-    suspend fun importEpgFromHttpsUrl(sourceId: String, address: String): EpgGuide {
-        val content = fetchHttpsText(address, "下载 XMLTV 节目单失败", 30_000, MAX_EPG_BYTES)
+    suspend fun importEpgFromUrl(sourceId: String, address: String): EpgGuide {
+        val content = fetchConfiguredText(address, "下载 XMLTV 节目单失败", 30_000, MAX_EPG_BYTES)
         return persistEpgContent(sourceId, content)
     }
 
@@ -148,15 +151,18 @@ class IptvSourceRepository(
         return withContext(Dispatchers.Default) { epgParser.parse(content) }
     }
 
-    private suspend fun fetchHttpsText(
+    private suspend fun fetchConfiguredText(
         address: String,
         failureMessage: String,
         readTimeoutMs: Int,
         maxBytes: Int = MAX_PLAYLIST_BYTES
     ): String {
         val uri = runCatching { URI(address) }.getOrNull()
-        require(uri?.scheme.equals("https", true) && !uri?.host.isNullOrBlank() && uri?.rawUserInfo == null) {
-            "远程地址仅接受有效 HTTPS URL，且不能在 URL 中嵌入账号密码"
+        require(
+            (uri?.scheme.equals("https", true) || uri?.scheme.equals("http", true)) &&
+                !uri?.host.isNullOrBlank() && uri?.rawUserInfo == null
+        ) {
+            "地址必须是有效 HTTP(S) URL，且不能在 URL 中嵌入账号密码"
         }
         return try {
             networkClient.getText(
@@ -164,6 +170,9 @@ class IptvSourceRepository(
                 maxBytes = maxBytes,
                 readTimeoutMs = readTimeoutMs,
                 accept = "application/vnd.apple.mpegurl, application/xml, text/xml, text/plain, */*",
+                // These URLs are explicitly entered by the user. Permit Docker, NAS and LAN
+                // endpoints (including private IPv4, IPv6 ULA and link-local addresses).
+                // Redirects remain disabled and DNS results are validated by PolicyDns.
                 accessPolicy = NetworkAccessPolicy.USER_CONFIGURED
             )
         } catch (error: IOException) {

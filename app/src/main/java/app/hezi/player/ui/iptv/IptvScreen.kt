@@ -123,22 +123,23 @@ internal fun IptvScreen(onPlay: (IptvChannel) -> Unit) {
                 OutlinedTextField(
                     value = remoteUrl, onValueChange = { remoteUrl = it },
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("HTTPS 播放列表地址") },
-                    placeholder = { Text("https://example.com/playlist.m3u") }
+                    label = { Text("HTTP(S) 播放列表地址") },
+                    placeholder = { Text("http://192.168.1.10:8080/playlist.m3u") }
                 )
+                Text("支持 NAS、Docker 映射端口和局域网 HTTP 地址。HTTP 内容未加密，请仅使用可信网络和可信服务端。", color = TextMuted, fontSize = 10.sp)
                 Button(
                     onClick = {
                         val format = if (remoteUrl.substringBefore('?').endsWith(".txt", true)) IptvFormat.TXT else IptvFormat.M3U
                         viewModel.importFromUrl("远程 IPTV 播放列表", remoteUrl.trim(), format)
                     },
                     enabled = remoteUrl.isNotBlank()
-                ) { Text("从 HTTPS 导入") }
+                ) { Text("从 HTTP(S) 导入") }
                 Text("Xtream Codes", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(
                     value = xtreamServer, onValueChange = { xtreamServer = it },
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("服务端 HTTPS 地址") },
-                    placeholder = { Text("https://provider.example:443") }
+                    label = { Text("服务端 HTTP(S) 地址") },
+                    placeholder = { Text("http://192.168.1.10:8080") }
                 )
                 OutlinedTextField(
                     value = xtreamUsername, onValueChange = { xtreamUsername = it },
@@ -150,7 +151,7 @@ internal fun IptvScreen(onPlay: (IptvChannel) -> Unit) {
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("密码") }, visualTransformation = PasswordVisualTransformation()
                 )
-                Text("账号密码用于下载播放列表；返回的频道地址可能包含凭据，并会保存在本机以供播放。", color = TextMuted, fontSize = 10.sp)
+                Text("支持内网 HTTP(S)。HTTP 会明文传输账号密码；返回的频道地址可能包含凭据，并会保存在本机以供播放。", color = TextMuted, fontSize = 10.sp)
                 Button(
                     onClick = {
                         viewModel.importFromXtreamCodes("Xtream Codes", xtreamServer.trim(), xtreamUsername.trim(), xtreamPassword)
@@ -175,8 +176,8 @@ internal fun IptvScreen(onPlay: (IptvChannel) -> Unit) {
                     OutlinedTextField(
                         value = epgUrl, onValueChange = { epgUrl = it },
                         modifier = Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text("XMLTV EPG HTTPS 地址") },
-                        placeholder = { Text("https://example.com/epg.xml") }
+                        label = { Text("XMLTV EPG HTTP(S) 地址") },
+                        placeholder = { Text("http://192.168.1.10:8080/epg.xml") }
                     )
                     Button(
                         onClick = { selectedId?.let { viewModel.importEpgFromUrl(it, epgUrl.trim()) } },

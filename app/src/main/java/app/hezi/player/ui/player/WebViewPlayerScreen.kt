@@ -38,7 +38,9 @@ internal fun WebViewPlayerScreen(
     val uri = Uri.parse(pageUrl)
     var pageError by remember(pageUrl) { mutableStateOf<String?>(null) }
     var webView by remember { mutableStateOf<WebView?>(null) }
-    val validPage = uri.scheme.equals("https", true) && !uri.host.isNullOrBlank() && uri.userInfo.isNullOrBlank()
+    val validPage = (uri.scheme.equals("https", true) || uri.scheme.equals("http", true)) &&
+        !uri.host.isNullOrBlank() && uri.userInfo.isNullOrBlank()
+    val isInsecureHttpPage = uri.scheme.equals("http", true)
 
     Column(
         Modifier.fillMaxSize().padding(16.dp),
@@ -52,8 +54,11 @@ internal fun WebViewPlayerScreen(
             Text(title, color = TextMain, fontSize = 15.sp)
         }
         if (!validPage) {
-            Text("网页播放器地址无效：只允许 HTTPS 页面。", color = TextMuted)
+            Text("网页播放器地址无效：只允许有效的 HTTP(S) 页面。", color = TextMuted)
         } else {
+            if (isInsecureHttpPage) {
+                Text("当前网页使用 HTTP，连接未加密；请仅打开可信的局域网播放器页面。", color = TextMuted, fontSize = 11.sp)
+            }
             pageError?.let { Text(it, color = TextMuted, fontSize = 12.sp) }
             AndroidView(
                 modifier = Modifier.fillMaxWidth().weight(1f),
@@ -79,7 +84,11 @@ internal fun WebViewPlayerScreen(
                                 request: WebResourceRequest?
                             ): Boolean {
                                 val target = request?.url ?: return true
-                                return !target.scheme.equals("https", true)
+                                if (target.scheme.equals("https", true)) return false
+                                // For HTTP, keep navigation on the explicitly configured host.
+                                // HTTPS links may still be opened by the player page.
+                                return !target.scheme.equals("http", true) ||
+                                    !target.host.equals(uri.host, ignoreCase = true)
                             }
 
                             override fun onReceivedError(
