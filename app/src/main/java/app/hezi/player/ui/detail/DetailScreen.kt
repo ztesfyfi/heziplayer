@@ -59,6 +59,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hezi.player.data.tvbox.TvBoxConfigRepository
 import app.hezi.player.domain.model.MediaItem
 import app.hezi.player.domain.model.MediaDetail
+import app.hezi.player.domain.model.Episode
+import app.hezi.player.domain.model.PlaybackUrl
 import app.hezi.player.domain.repository.MediaSection
 import app.hezi.player.ui.navigation.Destination
 import app.hezi.player.ui.navigation.NavigationRail
@@ -88,7 +90,12 @@ import java.io.IOException
 import app.hezi.player.ui.theme.*
 
 @Composable
-internal fun DetailScreen(itemId: String, twoPane: Boolean, onBack: () -> Unit) {
+internal fun DetailScreen(
+    itemId: String,
+    twoPane: Boolean,
+    onBack: () -> Unit,
+    onPlay: (PlaybackUrl, MediaItem, Episode) -> Unit
+) {
     val viewModel: DetailViewModel = koinViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val isFavorite by viewModel.isFavorite.collectAsStateWithLifecycle()
@@ -112,12 +119,14 @@ internal fun DetailScreen(itemId: String, twoPane: Boolean, onBack: () -> Unit) 
         MediaScreenState.Loading -> EmptyState("正在加载详情", "正在读取影片元数据和播放线路。")
         MediaScreenState.Empty -> EmptyState("没有找到影片详情", "该内容可能已从站点移除，或所属站点已停用。")
         is MediaScreenState.Error -> EmptyState("详情加载失败", current.message)
-        is MediaScreenState.Content -> DetailContent(current.value, twoPane)
+        is MediaScreenState.Content -> DetailContent(current.value, twoPane) { episode ->
+            viewModel.resolvePlaybackUrl(episode.id) { playbackUrl -> onPlay(playbackUrl, current.value.media, episode) }
+        }
     }
 }
 
 @Composable
-private fun DetailContent(detail: MediaDetail, twoPane: Boolean) {
+private fun DetailContent(detail: MediaDetail, twoPane: Boolean, onPlay: (Episode) -> Unit) {
     if (twoPane) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             Column(Modifier.weight(1f)) {
@@ -128,7 +137,7 @@ private fun DetailContent(detail: MediaDetail, twoPane: Boolean) {
             Column(Modifier.weight(1f)) {
                 DetailOverview(detail)
                 Spacer(Modifier.height(24.dp))
-                DetailSources(detail)
+                DetailSources(detail, onPlay)
             }
         }
     } else {
@@ -179,7 +188,7 @@ private fun DetailOverview(detail: MediaDetail) {
 }
 
 @Composable
-private fun DetailSources(detail: MediaDetail) {
+private fun DetailSources(detail: MediaDetail, onPlay: (Episode) -> Unit) {
     Text("播放线路与选集", color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(10.dp))
     if (detail.playSources.isEmpty()) {
@@ -192,12 +201,17 @@ private fun DetailSources(detail: MediaDetail) {
             ) {
                 Text(source.name, color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    source.episodes.joinToString("  ·  ") { it.title },
-                    color = TextMuted,
-                    fontSize = 12.sp,
-                    lineHeight = 20.sp
-                )
+                source.episodes.forEach { episode ->
+                    Text(
+                        "▶  ${episode.title}",
+                        color = TextMain,
+                        fontSize = 13.sp,
+                        modifier = Modifier.fillMaxWidth()
+                            .clickable { onPlay(episode) }
+                            .focusable()
+                            .padding(vertical = 7.dp)
+                    )
+                }
             }
         }
     }
