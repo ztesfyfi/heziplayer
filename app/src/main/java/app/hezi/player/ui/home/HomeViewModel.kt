@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.hezi.player.domain.error.AppErrorCategory
 import app.hezi.player.domain.error.AppErrorReporter
+import app.hezi.player.data.tvbox.MediaHubSubscriptionRepository
+import app.hezi.player.data.tvbox.SubscriptionRefreshResult
 import app.hezi.player.domain.repository.MediaRepository
 import app.hezi.player.domain.repository.MediaSection
 import app.hezi.player.ui.state.MediaScreenState
@@ -15,7 +17,8 @@ import kotlinx.coroutines.launch
 
 class HomeViewModel(
     private val repository: MediaRepository,
-    private val errorReporter: AppErrorReporter
+    private val errorReporter: AppErrorReporter,
+    private val subscriptions: MediaHubSubscriptionRepository
 ) : ViewModel() {
     private val mutableState =
         MutableStateFlow<MediaScreenState<List<MediaSection>>>(MediaScreenState.Loading)
@@ -34,6 +37,17 @@ class HomeViewModel(
                     MediaScreenState.Empty
                 } else {
                     MediaScreenState.Content(sections)
+                }
+
+                // Render persisted local sites first; refresh subscriptions after the first state is published.
+                val refreshResults = subscriptions.refreshEnabled()
+                if (refreshResults.values.any { it is SubscriptionRefreshResult.Updated }) {
+                    val refreshedSections = repository.getHomeSections()
+                    mutableState.value = if (refreshedSections.isEmpty()) {
+                        MediaScreenState.Empty
+                    } else {
+                        MediaScreenState.Content(refreshedSections)
+                    }
                 }
             } catch (error: CancellationException) {
                 throw error
