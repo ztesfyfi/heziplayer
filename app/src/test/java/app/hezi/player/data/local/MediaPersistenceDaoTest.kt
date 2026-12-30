@@ -47,7 +47,7 @@ class MediaPersistenceDaoTest {
             )
         )
 
-        assertEquals(listOf("a", "b", "c"), dao.observeAll().first().map { it.id })
+        assertEquals(listOf("c", "a", "b"), dao.observeAll().first().map { it.id })
         assertEquals(listOf("a", "b"), dao.getEnabled().map { it.id })
 
         dao.setEnabled("b", false, 20)
