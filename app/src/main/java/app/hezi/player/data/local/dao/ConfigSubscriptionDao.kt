@@ -39,11 +39,12 @@ interface ConfigSubscriptionDao {
 
     @Query("""
         UPDATE config_subscriptions
-        SET lastSuccessAtEpochMs = :successAtEpochMs,
+        SET etag = COALESCE(:etag, etag), lastModified = COALESCE(:lastModified, lastModified),
+            lastSuccessAtEpochMs = :successAtEpochMs,
             lastError = NULL, updatedAtEpochMs = :updatedAtEpochMs
         WHERE id = :id
     """)
-    suspend fun markNotModified(id: String, successAtEpochMs: Long, updatedAtEpochMs: Long): Int
+    suspend fun markNotModified(id: String, etag: String?, lastModified: String?, successAtEpochMs: Long, updatedAtEpochMs: Long): Int
 
     @Query("UPDATE config_subscriptions SET lastError = :error, updatedAtEpochMs = :updatedAt WHERE id = :id")
     suspend fun markError(id: String, error: String, updatedAt: Long): Int
