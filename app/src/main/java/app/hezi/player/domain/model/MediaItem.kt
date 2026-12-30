@@ -5,7 +5,7 @@ data class MediaIdentity(
     val providerId: String,
     val contentId: String
 ) {
-    val stableId: String get() = "${providerId}::${contentId}"
+    val stableId: String get() = MediaId(providerId, contentId).encoded
 }
 
 data class MediaItem(
