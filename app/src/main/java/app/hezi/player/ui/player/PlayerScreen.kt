@@ -76,9 +76,10 @@ internal fun PlayerScreen(
     val latestState by rememberUpdatedState(state)
     var seekPreview by remember(session) { mutableStateOf<Float?>(null) }
 
-    LaunchedEffect(preferences.playbackSpeed, preferences.subtitlesEnabled) {
+    LaunchedEffect(preferences.playbackSpeed, preferences.subtitlesEnabled, preferences.preferredQuality) {
         coordinator.setPlaybackSpeed(preferences.playbackSpeed)
         coordinator.setSubtitlesEnabled(preferences.subtitlesEnabled)
+        coordinator.setPreferredQuality(preferences.preferredQuality)
     }
 
     LaunchedEffect(session) {
@@ -95,6 +96,7 @@ internal fun PlayerScreen(
         coordinator.play(PlaybackSource.NativeStream(session.playbackUrl), resumePosition)
         coordinator.setPlaybackSpeed(preferences.playbackSpeed)
         coordinator.setSubtitlesEnabled(preferences.subtitlesEnabled)
+        coordinator.setPreferredQuality(preferences.preferredQuality)
 
         suspend fun persist(positionMs: Long, durationMs: Long) {
             if (!latestPreferences.rememberPlaybackPosition) return

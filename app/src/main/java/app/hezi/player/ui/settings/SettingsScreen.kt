@@ -194,6 +194,18 @@ internal fun SettingsScreen() {
                 }
             }
         }
+        Text("最高画质", color = TextMuted, fontSize = 12.sp)
+        Text("选择分辨率上限；自动模式不额外限制视频分辨率。实际画质仍取决于片源。", color = TextMuted, fontSize = 10.sp)
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf("AUTO", "2160P", "1080P", "720P", "480P", "360P").forEach { quality ->
+                PreferenceChip(if (quality == "AUTO") "自动" else quality, preferences.preferredQuality == quality) {
+                    settingsViewModel.setPreferredQuality(quality)
+                }
+            }
+        }
         Text("字幕大小", color = TextMuted, fontSize = 12.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(0.8f, 1.0f, 1.2f, 1.5f).forEach { scale ->

@@ -11,6 +11,8 @@ interface PlaybackCoordinator {
     fun resume()
     fun seekTo(positionMs: Long)
     fun setPlaybackSpeed(speed: Float)
+    /** Sets a maximum video resolution; AUTO removes the user-imposed cap. */
+    fun setPreferredQuality(quality: String)
     fun setSubtitlesEnabled(enabled: Boolean)
     fun selectTrack(type: PlaybackTrackType, trackId: String?)
     fun stop()
