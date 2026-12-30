@@ -148,7 +148,7 @@ private fun DetailContent(detail: MediaDetail, twoPane: Boolean, onPlay: (Episod
             Spacer(Modifier.height(22.dp))
             DetailOverview(detail)
             Spacer(Modifier.height(22.dp))
-            DetailSources(detail)
+            DetailSources(detail, onPlay)
         }
     }
 }
