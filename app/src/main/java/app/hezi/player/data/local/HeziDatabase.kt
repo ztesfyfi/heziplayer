@@ -20,7 +20,7 @@ import app.hezi.player.data.local.entity.WatchProgressEntity
         TvBoxSiteEntity::class,
         IptvSourceEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class HeziDatabase : RoomDatabase() {
@@ -41,5 +41,12 @@ abstract class HeziDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_iptv_sources_sortOrder ON iptv_sources(sortOrder)")
             }
         }
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE iptv_sources ADD COLUMN epgContent TEXT")
+                db.execSQL("ALTER TABLE iptv_sources ADD COLUMN epgUpdatedAtEpochMs INTEGER")
+            }
+        }
+
     }
 }
