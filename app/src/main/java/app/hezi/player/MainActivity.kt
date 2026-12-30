@@ -183,7 +183,8 @@ private fun HeziPlayerApp(activity: ComponentActivity) {
                                 destination,
                                 searchText,
                                 onSearchChange = { searchText = it },
-                                onOpenDetail = { selectedItemId = it }
+                                onOpenDetail = { selectedItemId = it },
+                                onPlayChannel = openIptvChannel
                             )
                         }
                     }
