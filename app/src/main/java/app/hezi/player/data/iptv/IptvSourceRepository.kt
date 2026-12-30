@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.URI
 import java.net.URL
@@ -30,15 +31,18 @@ class IptvSourceRepository(
     private val epgParser: XmlTvEpgParser
 ) {
     fun observeSources(): Flow<List<IptvSourceSummary>> = dao.observeAll().map { rows ->
-        rows.map { row ->
-            val format = IptvFormat.valueOf(row.format)
-            val groups = runCatching { parser.parse(row.content, format) }.getOrDefault(emptyList())
-            IptvSourceSummary(row.id, row.name, format, row.enabled, groups.size, groups.sumOf { it.channels.size }, row.epgContent != null)
+        // Playlist parsing can be expensive for large IPTV lists; never do it on the UI thread.
+        withContext(Dispatchers.Default) {
+            rows.map { row ->
+                val format = IptvFormat.valueOf(row.format)
+                val groups = runCatching { parser.parse(row.content, format) }.getOrDefault(emptyList())
+                IptvSourceSummary(row.id, row.name, format, row.enabled, groups.size, groups.sumOf { it.channels.size }, row.epgContent != null)
+            }
         }
     }
 
     suspend fun importPlaylist(name: String, format: IptvFormat, content: String): IptvSourceSummary {
-        val groups = parser.parse(content, format)
+        val groups = withContext(Dispatchers.Default) { parser.parse(content, format) }
         val safeName = name.trim().ifBlank { "IPTV 播放列表" }
         val id = stableId(safeName + "|" + format.name + "|" + content)
         dao.upsert(
@@ -59,7 +63,7 @@ class IptvSourceRepository(
     suspend fun loadGroups(sourceId: String): List<IptvGroup> {
         val row = dao.getById(sourceId) ?: throw IllegalArgumentException("找不到 IPTV 数据源")
         check(row.enabled) { "该 IPTV 数据源已停用" }
-        return parser.parse(row.content, IptvFormat.valueOf(row.format))
+        return withContext(Dispatchers.Default) { parser.parse(row.content, IptvFormat.valueOf(row.format)) }
     }
 
     suspend fun importFromXtreamCodes(
@@ -88,8 +92,8 @@ class IptvSourceRepository(
     }
 
     suspend fun importEpgFromHttpsUrl(sourceId: String, address: String): EpgGuide {
-        val content = fetchHttpsText(address, "下载 XMLTV 节目单失败", 30_000)
-        val guide = epgParser.parse(content)
+        val content = fetchHttpsText(address, "下载 XMLTV 节目单失败", 30_000, MAX_EPG_BYTES)
+        val guide = withContext(Dispatchers.Default) { epgParser.parse(content) }
         require(guide.programmes.isNotEmpty()) { "XMLTV 文件中没有有效节目数据" }
         dao.updateEpg(sourceId, content, System.currentTimeMillis())
         return guide
@@ -98,10 +102,15 @@ class IptvSourceRepository(
     suspend fun loadEpg(sourceId: String): EpgGuide {
         val row = dao.getById(sourceId) ?: throw IllegalArgumentException("找不到 IPTV 数据源")
         val content = row.epgContent?.takeIf(String::isNotBlank) ?: return EpgGuide(emptyMap(), emptyMap())
-        return epgParser.parse(content)
+        return withContext(Dispatchers.Default) { epgParser.parse(content) }
     }
 
-    private suspend fun fetchHttpsText(address: String, failureMessage: String, readTimeoutMs: Int): String {
+    private suspend fun fetchHttpsText(
+        address: String,
+        failureMessage: String,
+        readTimeoutMs: Int,
+        maxBytes: Int = MAX_PLAYLIST_BYTES
+    ): String {
         val uri = runCatching { URI(address) }.getOrNull()
         require(uri?.scheme.equals("https", true) && !uri?.host.isNullOrBlank() && uri?.rawUserInfo == null) {
             "远程地址仅接受有效 HTTPS URL，且不能在 URL 中嵌入账号密码"
@@ -118,7 +127,25 @@ class IptvSourceRepository(
                 if (status !in 200..299) {
                     throw IOException("$failureMessage：HTTP $status（不跟随重定向以保护账号凭据）")
                 }
-                connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val declaredLength = connection.contentLengthLong
+                if (declaredLength > maxBytes) {
+                    throw IOException("$failureMessage：文件超过 ${maxBytes / (1024 * 1024)} MB 限制")
+                }
+                connection.inputStream.use { input ->
+                    val output = ByteArrayOutputStream(minOf(maxBytes, 64 * 1024))
+                    val buffer = ByteArray(8 * 1024)
+                    var total = 0
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > maxBytes) {
+                            throw IOException("$failureMessage：文件超过 ${maxBytes / (1024 * 1024)} MB 限制")
+                        }
+                        output.write(buffer, 0, count)
+                    }
+                    output.toString(Charsets.UTF_8.name())
+                }
             } catch (error: IOException) {
                 throw IOException("$failureMessage：${error.message}", error)
             } finally {
@@ -133,6 +160,11 @@ class IptvSourceRepository(
 
     suspend fun remove(id: String) {
         dao.remove(id)
+    }
+
+    private companion object {
+        const val MAX_PLAYLIST_BYTES = 20 * 1024 * 1024
+        const val MAX_EPG_BYTES = 50 * 1024 * 1024
     }
 
     private fun stableId(value: String): String {
