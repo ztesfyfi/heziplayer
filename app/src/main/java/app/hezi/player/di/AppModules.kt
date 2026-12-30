@@ -39,7 +39,7 @@ val appModule = module {
     single { TvBoxProviderFactory(get()) }
     single<MediaRepository> { TvBoxMediaRepository(get(), get()) }
     viewModel { HomeViewModel(get(), get()) }
-    viewModel { DetailViewModel(get(), get()) }
+    viewModel { DetailViewModel(get(), get(), get()) }
     viewModel { SearchViewModel(get(), get()) }
     viewModel { LibraryViewModel(get()) }
 }
