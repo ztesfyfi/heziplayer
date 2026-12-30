@@ -1,0 +1,62 @@
+# Data layer implementation status
+
+This document distinguishes implemented data infrastructure from planned product flows. A repository contract or parser is not considered a complete user-facing feature until it is connected to UI and validated with a real source.
+
+## Local persistence
+
+Room database: `hezi-player.db`, schema version 1.
+
+| Table | Purpose | Key |
+|---|---|---|
+| `favorites` | Saved media and source identity | `stableId` |
+| `watch_progress` | Resume position and watch history | `stableId` |
+| `tvbox_sites` | Imported TVBox site definitions and enable/order state | `id` |
+
+Domain-facing access is through `LocalMediaStore`; UI/domain code does not depend on Room entities or DAOs. Room schema export is configured for future migration review. Destructive migration fallback is intentionally not enabled.
+
+DataStore preferences are separate from the database and include default playback engine, playback speed, preferred quality, subtitle enabled/scale, resume behavior, and autoplay-next behavior.
+
+## Dependency injection
+
+Koin starts from `HeziPlayerApplication`. The application module provides:
+
+- Room database and `LocalMediaStore`
+- DataStore-backed `PlayerPreferencesRepository`
+- `AppErrorReporter`
+- TVBox config parser and config repository
+- TVBox provider factory and production `MediaRepository`
+
+The fake repository remains available for previews and UI development; production DI binds the TVBox-backed repository.
+
+## TVBox JSON API support
+
+Implemented in `data/tvbox`:
+
+- Parse a TVBox JSON object containing a `sites` array.
+- Validate site name, HTTP(S) API URL, and provider type before saving.
+- Import from JSON text or a remote HTTP(S) configuration URL.
+- Export stored supported sites as a JSON configuration backup.
+- Enable/disable and remove saved sites.
+- Create providers for enabled `type=1` MacCMS-style JSON API sites.
+- Load categories, category content pages, search results, VOD detail, play sources, and episodes.
+- Aggregate search across enabled providers and isolate per-site failures.
+- Normalize results to provider-neutral domain models; deduplicate search results by normalized title and year.
+
+### Current compatibility boundary
+
+This is a first JSON API adapter, not full TVBox compatibility. It does not yet execute TVBox JS, Spider JAR, custom scripts, or arbitrary site-specific parsers. A play ID is accepted only when it is already an HTTP(S) media URL. Non-direct parse identifiers return an explicit unsupported-parser error; the app must not treat those identifiers as playable URLs.
+
+The configuration import/export repository APIs exist, but a file picker, URL input screen, site-management screen, automatic refresh scheduler, and UI backup/restore flow are not yet connected.
+
+## Error reporting
+
+`AppErrorReporter` exposes a buffered event stream with NETWORK, SOURCE_CONFIG, PARSING, STORAGE, PLAYBACK, and UNKNOWN categories. TVBox network and JSON parsing failures are classified and reported. A global user-facing error center and per-screen error presentation still need to be wired.
+
+## Not implemented yet
+
+- Main screens are not yet driven by `TvBoxMediaRepository` or `FakeMediaRepository`.
+- Favorites/history/continue-watching UI is not connected to `LocalMediaStore`.
+- Player preference controls are not connected to DataStore.
+- Media3 engine, dedicated WebView playback surface, and playback coordinator implementation are pending.
+- IPTV playlist parsing, Xtream Codes, XMLTV EPG, and live channel UI are pending.
+- No real-source end-to-end or physical-device validation is claimed by this data-layer milestone.
