@@ -98,6 +98,35 @@ class IptvSourceRepositoryTest {
     }
 
     @Test
+    fun rejectsOversizedLocalPlaylistBeforePersisting() = runBlocking {
+        val dao = FakeDao()
+        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient())
+        val oversized = "x".repeat(20 * 1024 * 1024 + 1)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { repository.importPlaylist("过大", IptvFormat.M3U, oversized) }
+        }
+        assertTrue(dao.rows.isEmpty())
+    }
+
+    @Test
+    fun rejectsOversizedEpgBeforePersisting() = runBlocking {
+        val dao = FakeDao()
+        dao.rows["saved"] = IptvSourceEntity(
+            id = "saved", name = "直播", format = IptvFormat.M3U.name,
+            content = "#EXTM3U\\n#EXTINF:-1,频道\\nhttps://stream.example/live.m3u8",
+            updatedAtEpochMs = 1L
+        )
+        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient())
+        val oversized = "x".repeat(50 * 1024 * 1024 + 1)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { repository.persistEpgContent("saved", oversized) }
+        }
+        assertEquals(null, dao.rows["saved"]?.epgContent)
+    }
+
+    @Test
     fun identicalImportsHaveStableIdentity() = runBlocking {
         val dao = FakeDao()
         val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient())
