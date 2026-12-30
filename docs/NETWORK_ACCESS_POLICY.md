@@ -18,4 +18,4 @@ HTTP is unencrypted. Playlist and EPG contents can be observed or modified in tr
 
 ## Trust boundary
 
-The private-network exception is only used for endpoints explicitly entered by the user in IPTV/Xtream/EPG import. Generic remote metadata/config requests retain the `PUBLIC_ONLY` default. Redirects remain disabled. Do not reuse `USER_CONFIGURED` for arbitrary URLs discovered inside untrusted remote content or automatic collection workflows.
+The private-network exception is used only for user-supplied source endpoints: IPTV/Xtream/EPG URLs and TVBox site APIs from a user-imported site configuration. Generic remote metadata/config requests retain the `PUBLIC_ONLY` default. Redirects remain disabled. Do not reuse `USER_CONFIGURED` for arbitrary URLs discovered inside untrusted remote content or automatic collection workflows.
