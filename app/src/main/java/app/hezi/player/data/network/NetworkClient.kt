@@ -18,20 +18,21 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/**
- * PUBLIC_ONLY is the safe default for remote metadata/config requests.
- * USER_CONFIGURED is only for endpoints the user explicitly added, such as
- * private-LAN IPTV and TVBox servers. Redirects remain disabled for both.
- */
-enum class NetworkAccessPolicy {
-    PUBLIC_ONLY,
-    USER_CONFIGURED
-}
+enum class NetworkAccessPolicy { PUBLIC_ONLY, USER_CONFIGURED }
+
+/** HTTP response metadata needed by conditional subscription refresh. */
+data class NetworkTextResponse(
+    val statusCode: Int,
+    val body: String?,
+    val etag: String?,
+    val lastModified: String?,
+    val publishVersion: String?
+)
 
 /**
- * Shared HTTP client. The policy DNS resolver validates the exact address list
- * OkHttp will connect to, avoiding a separate check-then-resolve DNS rebinding
- * window. A hostname is rejected if any returned address violates the policy.
+ * Shared HTTP client. USER_CONFIGURED is for explicitly entered endpoints such as
+ * NAS/Docker/LAN servers. Redirects are deliberately disabled; every request is
+ * validated against the DNS addresses OkHttp will actually connect to.
  */
 class NetworkClient(
     private val client: OkHttpClient = OkHttpClient.Builder()
@@ -52,6 +53,30 @@ class NetworkClient(
         userAgent: String = "HeziPlayer/0.1",
         accessPolicy: NetworkAccessPolicy = NetworkAccessPolicy.PUBLIC_ONLY
     ): String {
+        val response = getTextResponse(
+            address = address,
+            maxBytes = maxBytes,
+            readTimeoutMs = readTimeoutMs,
+            accept = accept,
+            userAgent = userAgent,
+            accessPolicy = accessPolicy
+        )
+        if (response.statusCode !in 200..299) {
+            throw IOException("远程请求失败（HTTP ${response.statusCode}）")
+        }
+        return response.body ?: throw IOException("服务器返回空响应")
+    }
+
+    suspend fun getTextResponse(
+        address: String,
+        maxBytes: Int,
+        readTimeoutMs: Int? = null,
+        accept: String = "*/*",
+        userAgent: String = "HeziPlayer/0.1",
+        accessPolicy: NetworkAccessPolicy = NetworkAccessPolicy.PUBLIC_ONLY,
+        requestHeaders: Map<String, String> = emptyMap(),
+        acceptedStatusCodes: Set<Int> = setOf(200)
+    ): NetworkTextResponse {
         require(maxBytes > 0) { "maxBytes must be positive" }
         val uri = runCatching { URI(address) }.getOrNull()
         require(
@@ -61,22 +86,25 @@ class NetworkClient(
                 uri.rawUserInfo.isNullOrBlank()
         ) { "远程地址必须是有效的 HTTP(S) URL，且不能包含账号密码" }
 
-        val request = Request.Builder()
+        val requestBuilder = Request.Builder()
             .url(address)
             .get()
             .header("Accept", accept)
             .header("User-Agent", userAgent)
-            .build()
-
-        // Dns.lookup returns the validated addresses directly to OkHttp; it does
-        // not perform a second DNS lookup between validation and connection.
+        requestHeaders.forEach { (name, value) ->
+            require(name.matches(Regex("[A-Za-z0-9-]{1,64}"))) { "无效的请求头名称" }
+            require(value.length <= 4096 && !value.contains('\r') && !value.contains('\n')) {
+                "无效的请求头值"
+            }
+            requestBuilder.header(name, value)
+        }
         val requestClient = client.newBuilder()
             .dns(PolicyDns(accessPolicy))
             .apply { if (readTimeoutMs != null) readTimeout(readTimeoutMs.toLong(), TimeUnit.MILLISECONDS) }
             .build()
 
         return suspendCancellableCoroutine { continuation ->
-            val call = requestClient.newCall(request)
+            val call = requestClient.newCall(requestBuilder.build())
             continuation.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, error: IOException) {
@@ -85,35 +113,44 @@ class NetworkClient(
 
                 override fun onResponse(call: Call, response: Response) {
                     try {
-                        val text = response.use { result ->
-                            val status = result.code
-                            if (status in 300..399) {
+                        val result = response.use { res ->
+                            val status = res.code
+                            if (status in 300..399 && status != 304) {
                                 throw IOException("服务器返回重定向（HTTP $status），已拒绝跟随")
                             }
-                            if (!result.isSuccessful) {
+                            if (status !in acceptedStatusCodes) {
                                 throw IOException("远程请求失败（HTTP $status）")
                             }
-                            val body = result.body ?: throw IOException("服务器返回空响应")
-                            if (body.contentLength() > maxBytes) {
-                                throw IOException("远程响应超过 ${maxBytes / (1024 * 1024)} MiB 限制")
-                            }
-                            body.byteStream().use { input ->
-                                val output = ByteArrayOutputStream(minOf(maxBytes, 64 * 1024))
-                                val buffer = ByteArray(8 * 1024)
-                                var total = 0
-                                while (true) {
-                                    val count = input.read(buffer)
-                                    if (count < 0) break
-                                    if (total + count > maxBytes) {
-                                        throw IOException("远程响应超过 ${maxBytes / (1024 * 1024)} MiB 限制")
-                                    }
-                                    output.write(buffer, 0, count)
-                                    total += count
+                            val text = if (status == 304) null else {
+                                val body = res.body ?: throw IOException("服务器返回空响应")
+                                if (body.contentLength() > maxBytes) {
+                                    throw IOException("远程响应超过 ${maxBytes / (1024 * 1024)} MiB 限制")
                                 }
-                                output.toString(Charsets.UTF_8.name())
+                                body.byteStream().use { input ->
+                                    val output = ByteArrayOutputStream(minOf(maxBytes, 64 * 1024))
+                                    val buffer = ByteArray(8 * 1024)
+                                    var total = 0
+                                    while (true) {
+                                        val count = input.read(buffer)
+                                        if (count < 0) break
+                                        if (total + count > maxBytes) {
+                                            throw IOException("远程响应超过 ${maxBytes / (1024 * 1024)} MiB 限制")
+                                        }
+                                        output.write(buffer, 0, count)
+                                        total += count
+                                    }
+                                    output.toString(Charsets.UTF_8.name())
+                                }
                             }
+                            NetworkTextResponse(
+                                statusCode = status,
+                                body = text,
+                                etag = res.header("ETag"),
+                                lastModified = res.header("Last-Modified"),
+                                publishVersion = res.header("X-MediaHub-Publish-Version")
+                            )
                         }
-                        if (continuation.isActive) continuation.resume(text)
+                        if (continuation.isActive) continuation.resume(result)
                     } catch (error: Throwable) {
                         if (continuation.isActive) continuation.resumeWithException(error)
                     }
@@ -138,7 +175,6 @@ private class PolicyDns(
     }
 }
 
-/** Pure address classifier, kept internal so its edge cases can be unit-tested. */
 internal object NetworkAddressPolicy {
     fun isAllowed(address: InetAddress, policy: NetworkAccessPolicy): Boolean {
         val bytes = address.address
@@ -147,19 +183,14 @@ internal object NetworkAddressPolicy {
             address is Inet6Address && isIpv4Mapped(bytes) -> bytes.copyOfRange(12, 16)
             else -> null
         }
-
         if (address.isAnyLocalAddress || address.isLoopbackAddress || address.isMulticastAddress) return false
         if (ipv4 != null) {
             val a = ipv4[0].toInt() and 0xff
             val b = ipv4[1].toInt() and 0xff
             val c = ipv4[2].toInt() and 0xff
-            // Unspecified/current network, shared address space, documentation,
-            // benchmarking, multicast/reserved and limited broadcast ranges.
             if (a == 0 || a == 127 || a >= 224 || (a == 100 && b in 64..127) ||
-                (a == 192 && b == 0 && c == 0) ||
-                (a == 192 && b == 0 && c == 2) ||
-                (a == 198 && b in 18..19) ||
-                (a == 198 && b == 51 && c == 100) ||
+                (a == 192 && b == 0 && c == 0) || (a == 192 && b == 0 && c == 2) ||
+                (a == 198 && b in 18..19) || (a == 198 && b == 51 && c == 100) ||
                 (a == 203 && b == 0 && c == 113) ||
                 (a == 255 && b == 255 && c == 255 && (ipv4[3].toInt() and 0xff) == 255)
             ) return false
@@ -167,15 +198,15 @@ internal object NetworkAddressPolicy {
                 (a == 192 && b == 168) || (a == 169 && b == 254)
             return policy == NetworkAccessPolicy.USER_CONFIGURED || !privateOrLinkLocal
         }
-
         if (address is Inet6Address) {
             val first = bytes[0].toInt() and 0xff
             val second = bytes[1].toInt() and 0xff
             val uniqueLocal = (first and 0xfe) == 0xfc
-            val documentation = first == 0x20 && second == 0x01 && (bytes[2].toInt() and 0xff) == 0x0d && (bytes[3].toInt() and 0xff) == 0xb8
-            val transition = first == 0x20 && second == 0x01 && (bytes[2].toInt() and 0xff) == 0x00 || first == 0x20 && second == 0x02
+            val documentation = first == 0x20 && second == 0x01 &&
+                (bytes[2].toInt() and 0xff) == 0x0d && (bytes[3].toInt() and 0xff) == 0xb8
+            val transition = (first == 0x20 && second == 0x01 && (bytes[2].toInt() and 0xff) == 0x00) ||
+                (first == 0x20 && second == 0x02)
             val linkLocal = first == 0xfe && (second and 0xc0) == 0x80
-            // IPv6 site-local is deprecated but still non-public.
             val siteLocal = first == 0xfe && (second and 0xc0) == 0xc0
             if (documentation || transition) return false
             if (policy == NetworkAccessPolicy.PUBLIC_ONLY && (uniqueLocal || linkLocal || siteLocal)) return false
