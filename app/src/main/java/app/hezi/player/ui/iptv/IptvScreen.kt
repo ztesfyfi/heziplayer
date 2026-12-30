@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,10 +48,15 @@ internal fun IptvScreen(onPlay: (IptvChannel) -> Unit) {
     val viewModel: IptvViewModel = koinViewModel()
     val sources by viewModel.sources.collectAsStateWithLifecycle()
     val groups by viewModel.groups.collectAsStateWithLifecycle()
+    val epgGuide by viewModel.epgGuide.collectAsStateWithLifecycle()
     val selectedId by viewModel.selectedSourceId.collectAsStateWithLifecycle()
     val status by viewModel.status.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var remoteUrl by remember { mutableStateOf("") }
+    var epgUrl by remember { mutableStateOf("") }
+    var xtreamServer by remember { mutableStateOf("") }
+    var xtreamUsername by remember { mutableStateOf("") }
+    var xtreamPassword by remember { mutableStateOf("") }
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -91,6 +97,38 @@ internal fun IptvScreen(onPlay: (IptvChannel) -> Unit) {
             },
             enabled = remoteUrl.isNotBlank()
         ) { Text("从 HTTPS 导入") }
+        Text("Xtream Codes", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        OutlinedTextField(
+            value = xtreamServer,
+            onValueChange = { xtreamServer = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("服务端 HTTPS 地址") },
+            placeholder = { Text("https://provider.example:443") }
+        )
+        OutlinedTextField(
+            value = xtreamUsername,
+            onValueChange = { xtreamUsername = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("用户名") }
+        )
+        OutlinedTextField(
+            value = xtreamPassword,
+            onValueChange = { xtreamPassword = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("密码") },
+            visualTransformation = PasswordVisualTransformation()
+        )
+        Text("账号密码仅用于本次 HTTPS 播放列表下载，不会保存在本机。", color = TextMuted, fontSize = 10.sp)
+        Button(
+            onClick = {
+                viewModel.importFromXtreamCodes("Xtream Codes", xtreamServer.trim(), xtreamUsername.trim(), xtreamPassword)
+                xtreamPassword = ""
+            },
+            enabled = xtreamServer.isNotBlank() && xtreamUsername.isNotBlank() && xtreamPassword.isNotBlank()
+        ) { Text("导入 Xtream Codes") }
         if (status.isNotBlank()) Text(status, color = Accent, fontSize = 12.sp)
 
         Text("已保存数据源（${sources.size}）", color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
@@ -106,7 +144,7 @@ internal fun IptvScreen(onPlay: (IptvChannel) -> Unit) {
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(source.name, color = if (selectedId == source.id) Accent else TextMain, fontSize = 13.sp)
-                    Text("${source.format} · ${source.groupCount} 组 · ${source.channelCount} 台", color = TextMuted, fontSize = 10.sp)
+                    Text("${source.format} · ${source.groupCount} 组 · ${source.channelCount} 台" + if (source.hasEpg) " · 已有 EPG" else "", color = TextMuted, fontSize = 10.sp)
                 }
                 Checkbox(checked = source.enabled, onCheckedChange = { viewModel.setEnabled(source.id, it) })
                 Text("删除", color = TextMuted, modifier = Modifier.clickable { viewModel.remove(source.id) }.padding(6.dp))
@@ -115,6 +153,18 @@ internal fun IptvScreen(onPlay: (IptvChannel) -> Unit) {
 
         if (selectedId != null) {
             Spacer(Modifier.height(4.dp))
+            OutlinedTextField(
+                value = epgUrl,
+                onValueChange = { epgUrl = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("XMLTV EPG HTTPS 地址") },
+                placeholder = { Text("https://example.com/epg.xml") }
+            )
+            Button(
+                onClick = { viewModel.importEpgFromUrl(selectedId!!, epgUrl.trim()) },
+                enabled = epgUrl.isNotBlank()
+            ) { Text("导入节目单") }
             Text("频道列表", color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             groups.forEach { group ->
                 Text(group.name, color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -126,8 +176,17 @@ internal fun IptvScreen(onPlay: (IptvChannel) -> Unit) {
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(channel.name, color = TextMain, fontSize = 13.sp)
-                            if (channel.epgChannelId != null) {
-                                Text("EPG：${channel.epgChannelId}", color = TextMuted, fontSize = 10.sp)
+                            channel.epgChannelId?.let { epgId ->
+                                val now = System.currentTimeMillis()
+                                val schedule = epgGuide.programmes[epgId].orEmpty()
+                                val current = schedule.firstOrNull { now >= it.startTimeMs && now < it.endTimeMs }
+                                val next = schedule.firstOrNull { it.startTimeMs > now }
+                                if (current != null) {
+                                    Text("正在播：${current.title}", color = Accent, fontSize = 10.sp, maxLines = 1)
+                                }
+                                if (next != null) {
+                                    Text("接下来：${next.title}", color = TextMuted, fontSize = 10.sp, maxLines = 1)
+                                }
                             }
                         }
                         Text("播放  ▶", color = Accent, fontSize = 12.sp)
