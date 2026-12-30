@@ -51,6 +51,8 @@ import app.hezi.player.ui.settings.SettingsScreen
 import app.hezi.player.ui.theme.AppBg
 import app.hezi.player.ui.theme.Accent
 import app.hezi.player.ui.theme.TextMain
+import app.hezi.player.ui.layout.AppWindowWidth
+import app.hezi.player.ui.layout.adaptiveLayoutSpec
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -74,13 +76,14 @@ private fun HeziPlayerApp(activity: ComponentActivity) {
     val widthSizeClass = calculateWindowSizeClass(activity).widthSizeClass
     val isTelevision = (configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
         Configuration.UI_MODE_TYPE_TELEVISION
-    val isExpanded = widthSizeClass == WindowWidthSizeClass.Expanded
-    val useRail = isTelevision || widthSizeClass != WindowWidthSizeClass.Compact
-    val horizontalPadding = when {
-        isTelevision -> 44.dp
-        isExpanded -> 40.dp
-        else -> 20.dp
+    val appWindowWidth = when (widthSizeClass) {
+        WindowWidthSizeClass.Compact -> AppWindowWidth.COMPACT
+        WindowWidthSizeClass.Medium -> AppWindowWidth.MEDIUM
+        else -> AppWindowWidth.EXPANDED
     }
+    val layout = adaptiveLayoutSpec(appWindowWidth, isTelevision)
+    val useRail = layout.useNavigationRail
+    val horizontalPadding = layout.horizontalPaddingDp.dp
 
     var destinationName by rememberSaveable { mutableStateOf(Destination.HOME.name) }
     var selectedItemId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -132,7 +135,7 @@ private fun HeziPlayerApp(activity: ComponentActivity) {
                         if (selectedItemId != null) {
                             DetailScreen(
                                 selectedItemId!!,
-                                twoPane = isExpanded || isTelevision,
+                                twoPane = layout.useTwoPaneDetail,
                                 onBack = { selectedItemId = null },
                                 onPlay = { playbackUrl, media, episode ->
                                     playbackSession = PlaybackSession(
