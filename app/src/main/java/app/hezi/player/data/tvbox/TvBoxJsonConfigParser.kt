@@ -1,6 +1,6 @@
 package app.hezi.player.data.tvbox
 
-import android.net.Uri
+import java.net.URI
 import org.json.JSONObject
 import java.security.MessageDigest
 
@@ -23,10 +23,10 @@ class TvBoxJsonConfigParser {
             val api = site.optString("api").trim()
             val id = site.optString("key").trim().ifBlank { stableId(api.ifBlank { "$name#$index" }) }
             val type = site.optInt("type", 1)
-            val uri = runCatching { Uri.parse(api) }.getOrNull()
+            val uri = runCatching { URI(api) }.getOrNull()
             val validUrl = uri != null &&
                 (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) &&
-                !uri.host.isNullOrBlank() && uri.userInfo.isNullOrBlank()
+                !uri.host.isNullOrBlank() && uri.rawUserInfo.isNullOrBlank()
 
             when {
                 name.isBlank() -> rejected += "第 ${index + 1} 个站点缺少 name"
