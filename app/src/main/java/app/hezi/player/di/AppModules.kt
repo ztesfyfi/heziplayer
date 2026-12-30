@@ -5,8 +5,13 @@ import app.hezi.player.data.error.DefaultAppErrorReporter
 import app.hezi.player.data.local.HeziDatabase
 import app.hezi.player.data.local.RoomLocalMediaStore
 import app.hezi.player.data.preferences.DataStorePlayerPreferencesRepository
+import app.hezi.player.data.tvbox.TvBoxConfigRepository
+import app.hezi.player.data.tvbox.TvBoxJsonConfigParser
+import app.hezi.player.data.tvbox.TvBoxMediaRepository
+import app.hezi.player.data.tvbox.TvBoxProviderFactory
 import app.hezi.player.domain.error.AppErrorReporter
 import app.hezi.player.domain.local.LocalMediaStore
+import app.hezi.player.domain.repository.MediaRepository
 import app.hezi.player.domain.preferences.PlayerPreferencesRepository
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
@@ -24,4 +29,8 @@ val appModule = module {
         DataStorePlayerPreferencesRepository(androidContext())
     }
     single<AppErrorReporter> { DefaultAppErrorReporter() }
+    single { TvBoxJsonConfigParser() }
+    single { TvBoxConfigRepository(get(), get()) }
+    single { TvBoxProviderFactory(get()) }
+    single<MediaRepository> { TvBoxMediaRepository(get(), get()) }
 }
