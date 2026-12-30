@@ -49,7 +49,8 @@ data class PlaybackSession(
     val posterUrl: String?,
     val episodeId: String,
     val episodeTitle: String,
-    val playbackUrl: PlaybackUrl
+    val playbackUrl: PlaybackUrl,
+    val webPageUrl: String? = null
 )
 
 @Composable
@@ -57,6 +58,10 @@ internal fun PlayerScreen(
     session: PlaybackSession,
     onBack: () -> Unit
 ) {
+    if (session.webPageUrl != null) {
+        WebViewPlayerScreen(session.title, session.webPageUrl, onBack)
+        return
+    }
     val coordinator: Media3PlaybackCoordinator = koinInject()
     val localStore: LocalMediaStore = koinInject()
     val errorReporter: AppErrorReporter = koinInject()
