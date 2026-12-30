@@ -67,6 +67,8 @@ class IptvViewModel(
 
     fun selectSource(id: String) {
         mutableSelectedSourceId.value = id
+        mutableGroups.value = emptyList()
+        mutableEpgGuide.value = EpgGuide(emptyMap(), emptyMap())
         viewModelScope.launch {
             try {
                 mutableGroups.value = repository.loadGroups(id)
@@ -75,6 +77,7 @@ class IptvViewModel(
                 throw error
             } catch (error: Throwable) {
                 mutableGroups.value = emptyList()
+                mutableEpgGuide.value = EpgGuide(emptyMap(), emptyMap())
                 mutableStatus.value = error.message ?: "读取 IPTV 频道失败"
                 errorReporter.report(AppErrorCategory.STORAGE, "读取 IPTV 数据源失败", error)
             }
@@ -123,6 +126,7 @@ class IptvViewModel(
                 if (mutableSelectedSourceId.value == id) {
                     mutableSelectedSourceId.value = null
                     mutableGroups.value = emptyList()
+                    mutableEpgGuide.value = EpgGuide(emptyMap(), emptyMap())
                 }
                 mutableStatus.value = "已删除 IPTV 数据源"
             } catch (error: CancellationException) {
