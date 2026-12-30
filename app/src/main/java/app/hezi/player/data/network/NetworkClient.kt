@@ -1,13 +1,17 @@
 package app.hezi.player.data.network
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.URI
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
  * Shared HTTP client for remote media metadata and playlist requests.
@@ -31,7 +35,7 @@ class NetworkClient(
         readTimeoutMs: Int? = null,
         accept: String = "*/*",
         userAgent: String = "HeziPlayer/0.1"
-    ): String = withContext(Dispatchers.IO) {
+    ): String {
         require(maxBytes > 0) { "maxBytes must be positive" }
         val uri = runCatching { URI(address) }.getOrNull()
         require(
@@ -51,33 +55,51 @@ class NetworkClient(
         val requestClient = readTimeoutMs?.let { timeout ->
             client.newBuilder().readTimeout(timeout.toLong(), TimeUnit.MILLISECONDS).build()
         } ?: client
-        requestClient.newCall(request).execute().use { response ->
-            val status = response.code
-            if (status in 300..399) {
-                throw IOException("服务器返回重定向（HTTP $status），已拒绝跟随")
-            }
-            if (!response.isSuccessful) {
-                throw IOException("远程请求失败（HTTP $status）")
-            }
-            val body = response.body ?: throw IOException("服务器返回空响应")
-            if (body.contentLength() > maxBytes) {
-                throw IOException("远程响应超过 ${maxBytes / (1024 * 1024)} MiB 限制")
-            }
-            body.byteStream().use { input ->
-                val output = ByteArrayOutputStream(minOf(maxBytes, 64 * 1024))
-                val buffer = ByteArray(8 * 1024)
-                var total = 0
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    if (total + count > maxBytes) {
-                        throw IOException("远程响应超过 ${maxBytes / (1024 * 1024)} MiB 限制")
-                    }
-                    output.write(buffer, 0, count)
-                    total += count
+
+        return suspendCancellableCoroutine { continuation ->
+            val call = requestClient.newCall(request)
+            continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, error: IOException) {
+                    if (continuation.isActive) continuation.resumeWithException(error)
                 }
-                output.toString(Charsets.UTF_8.name())
-            }
+
+                override fun onResponse(call: Call, response: Response) {
+                    try {
+                        val text = response.use { result ->
+                            val status = result.code
+                            if (status in 300..399) {
+                                throw IOException("服务器返回重定向（HTTP $status），已拒绝跟随")
+                            }
+                            if (!result.isSuccessful) {
+                                throw IOException("远程请求失败（HTTP $status）")
+                            }
+                            val body = result.body ?: throw IOException("服务器返回空响应")
+                            if (body.contentLength() > maxBytes) {
+                                throw IOException("远程响应超过 ${maxBytes / (1024 * 1024)} MiB 限制")
+                            }
+                            body.byteStream().use { input ->
+                                val output = ByteArrayOutputStream(minOf(maxBytes, 64 * 1024))
+                                val buffer = ByteArray(8 * 1024)
+                                var total = 0
+                                while (true) {
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    if (total + count > maxBytes) {
+                                        throw IOException("远程响应超过 ${maxBytes / (1024 * 1024)} MiB 限制")
+                                    }
+                                    output.write(buffer, 0, count)
+                                    total += count
+                                }
+                                output.toString(Charsets.UTF_8.name())
+                            }
+                        }
+                        if (continuation.isActive) continuation.resume(text)
+                    } catch (error: Throwable) {
+                        if (continuation.isActive) continuation.resumeWithException(error)
+                    }
+                }
+            })
         }
     }
 }
