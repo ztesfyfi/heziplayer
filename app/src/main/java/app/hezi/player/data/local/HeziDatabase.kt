@@ -20,7 +20,7 @@ import app.hezi.player.data.local.entity.WatchProgressEntity
         TvBoxSiteEntity::class,
         IptvSourceEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class HeziDatabase : RoomDatabase() {
