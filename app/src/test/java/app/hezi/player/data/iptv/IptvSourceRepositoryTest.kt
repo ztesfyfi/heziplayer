@@ -89,7 +89,7 @@ class IptvSourceRepositoryTest {
         val xml = """<tv><programme channel="cctv1" start="20261230120000 +0000" stop="20261230130000 +0000"><title>午间新闻</title></programme></tv>"""
 
         try {
-            repository.importEpgFromHttpsUrl("deleted", "https://epg.example/guide.xml")
+            repository.persistEpgContent("deleted", xml)
             throw AssertionError("Expected missing source to be rejected")
         } catch (error: IllegalStateException) {
             assertTrue(error.message.orEmpty().contains("已删除"))
