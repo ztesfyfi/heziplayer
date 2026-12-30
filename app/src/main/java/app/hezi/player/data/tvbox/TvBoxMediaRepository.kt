@@ -13,6 +13,7 @@ import app.hezi.player.domain.model.PlaySource
 import app.hezi.player.domain.model.PlaybackUrl
 import app.hezi.player.domain.repository.MediaRepository
 import app.hezi.player.domain.repository.MediaSection
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -26,11 +27,11 @@ class TvBoxMediaRepository(
     override suspend fun getHomeSections(): List<MediaSection> {
         val providers = providerFactory.createEnabled()
         return providers.flatMap { provider ->
-            val categories = runCatching { provider.loadCategories().take(3) }
+            val categories = runCatchingCancellable { provider.loadCategories().take(3) }
                 .onFailure { report(it, "加载站点分类失败：${provider.displayName}") }
                 .getOrDefault(emptyList())
             categories.mapNotNull { category ->
-                runCatching {
+                runCatchingCancellable {
                     val items = provider.loadCategory(category.id, page = 1).map { it.toDomain(provider.providerId) }
                     if (items.isEmpty()) null else MediaSection(
                         id = "${provider.providerId}:${category.id}",
@@ -46,7 +47,7 @@ class TvBoxMediaRepository(
     override suspend fun getCategories(): List<MediaCategory> {
         val providers = providerFactory.createEnabled()
         return providers.flatMap { provider ->
-            runCatching {
+            runCatchingCancellable {
                 provider.loadCategories().map { category ->
                     MediaCategory(
                         id = mediaId(provider.providerId, category.id),
@@ -62,11 +63,19 @@ class TvBoxMediaRepository(
         val identity = MediaId.parse(categoryId) ?: return emptyList()
         val provider = providerFactory.createEnabled().firstOrNull { it.providerId == identity.providerId }
             ?: return emptyList()
-        val category = provider.loadCategories().firstOrNull { it.id == identity.contentId } ?: return emptyList()
-        val kind = classifyTvBoxCategory(category.name)
-        return provider.loadCategory(identity.contentId, page.coerceAtLeast(1))
-            .map { it.toDomain(provider.providerId, kind) }
+        return try {
+            val category = provider.loadCategories().firstOrNull { it.id == identity.contentId } ?: return emptyList()
+            val kind = classifyTvBoxCategory(category.name)
+            provider.loadCategory(identity.contentId, page.coerceAtLeast(1))
+                .map { it.toDomain(provider.providerId, kind) }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            report(error, "加载分类内容失败：${provider.displayName}")
+            throw error
+        }
     }
+
     override suspend fun search(keyword: String): List<MediaItem> {
         if (keyword.isBlank()) return emptyList()
         val providers = providerFactory.createEnabled()
@@ -75,7 +84,7 @@ class TvBoxMediaRepository(
             providers.map { provider ->
                 async {
                     semaphore.withPermit {
-                        runCatching { provider.search(keyword).map { it.toDomain(provider.providerId) } }
+                        runCatchingCancellable { provider.search(keyword).map { it.toDomain(provider.providerId) } }
                             .onFailure { report(it, "站点搜索失败：${provider.displayName}") }
                             .getOrDefault(emptyList())
                     }
@@ -90,7 +99,7 @@ class TvBoxMediaRepository(
         val providerId = mediaId.providerId
         val contentId = mediaId.contentId
         val provider = providerFactory.createEnabled().firstOrNull { it.providerId == providerId } ?: return null
-        return runCatching {
+        return runCatchingCancellable {
             val detail = provider.loadDetail(contentId)
             val media = MediaItem(
                 id = mediaId(providerId, detail.id),
@@ -131,7 +140,7 @@ class TvBoxMediaRepository(
         val playId = parsedId.playId
         val provider = providerFactory.createEnabled().firstOrNull { it.providerId == providerId }
             ?: throw IllegalStateException("播放源已停用或不存在")
-        return runCatching {
+        return runCatchingCancellable {
             provider.loadPlayUrl(flag, playId).let { PlaybackUrl(it.url, it.headers) }
         }.onFailure { report(it, "解析播放地址失败") }.getOrThrow()
     }
@@ -160,3 +169,12 @@ class TvBoxMediaRepository(
         errorReporter.report(category, context + "：" + (error.message ?: "未知错误"), error)
     }
 }
+
+private suspend fun <T> runCatchingCancellable(block: suspend () -> T): Result<T> =
+    try {
+        Result.success(block())
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Throwable) {
+        Result.failure(error)
+    }
