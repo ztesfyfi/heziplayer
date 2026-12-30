@@ -515,6 +515,22 @@ private fun SettingsScreen() {
                 Text("导入文件")
             }
         }
+        Button(
+            onClick = {
+                scope.launch {
+                    runCatching { repository.exportJson() }
+                        .onSuccess { json ->
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "application/json"
+                                putExtra(Intent.EXTRA_TEXT, json)
+                            }
+                            context.startActivity(Intent.createChooser(shareIntent, "导出 TVBox 配置备份"))
+                        }
+                        .onFailure { error -> status = error.message ?: "配置导出失败" }
+                }
+            },
+            enabled = sites.isNotEmpty()
+        ) { Text("导出配置备份") }
         if (status.isNotBlank()) {
             Text(status, color = Accent, fontSize = 12.sp)
         }
