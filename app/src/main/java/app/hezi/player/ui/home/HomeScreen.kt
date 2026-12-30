@@ -55,6 +55,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hezi.player.data.tvbox.TvBoxConfigRepository
 import app.hezi.player.domain.model.MediaItem
@@ -158,7 +160,16 @@ private fun MediaItemCard(item: MediaItem, onClick: () -> Unit) {
                 .background(Brush.verticalGradient(listOf(Color(0xFF343D4E), Color(0xFF171B24)))),
             contentAlignment = Alignment.Center
         ) {
-            Text("HEZI", color = Color.White.copy(alpha = 0.55f), fontSize = 20.sp, fontWeight = FontWeight.Black)
+            if (!item.posterUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = item.posterUrl,
+                    contentDescription = item.title,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Text("HEZI", color = Color.White.copy(alpha = 0.55f), fontSize = 20.sp, fontWeight = FontWeight.Black)
+            }
         }
         Spacer(Modifier.height(8.dp))
         Text(item.title, color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
