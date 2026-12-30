@@ -148,7 +148,7 @@ private fun HeziPlayerApp(activity: ComponentActivity) {
                 onSearchChange = { searchText = it },
                 selectedDestination = Destination.valueOf(selectedDestinationName),
                 onDestinationSelected = { selectedDestinationName = it.name },
-                createPlaybackSession = { mediaId, title, poster, episodeId, episodeTitle, url ->
+                createPlaybackSession = { mediaId, title, poster, episodeId, episodeTitle, url, episodes, episodeIndex ->
                     val webPageUrl = if (playerPreferences.defaultEngine == "WEBVIEW") {
                         WebPlayerUrlTemplate.expand(playerPreferences.webPlayerUrlTemplate, url.url)
                     } else null
