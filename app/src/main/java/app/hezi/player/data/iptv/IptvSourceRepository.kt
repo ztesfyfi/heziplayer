@@ -36,7 +36,7 @@ class IptvSourceRepository(
     suspend fun import(name: String, format: IptvFormat, content: String): IptvSourceSummary {
         val groups = parser.parse(content, format)
         val safeName = name.trim().ifBlank { "IPTV 播放列表" }
-        val id = stableId("$safeName|\${format.name}|$content")
+        val id = stableId(safeName + "|" + format.name + "|" + content)
         dao.upsert(
             IptvSourceEntity(
                 id = id, name = safeName, format = format.name, content = content,
@@ -61,7 +61,7 @@ class IptvSourceRepository(
             try {
                 connection.getInputStream().bufferedReader(Charsets.UTF_8).use { it.readText() }
             } catch (error: IOException) {
-                throw IOException("下载 IPTV 播放列表失败：\${error.message}", error)
+                throw IOException("下载 IPTV 播放列表失败：" + error.message, error)
             } finally {
                 (connection as? java.net.HttpURLConnection)?.disconnect()
             }
