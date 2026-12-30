@@ -17,10 +17,27 @@ class TvBoxJsonConfigParserTest {
                 {"key":"legacy","name":"Legacy","api":"http://legacy.example/api.php/provide/vod/"}
             ]}"""
         )
-
         assertEquals(listOf("secure", "legacy"), result.imported.map { it.id })
         assertTrue(result.rejected.isEmpty())
         assertEquals(2, result.runnableCount)
+    }
+
+    @Test
+    fun acceptsWrappedSitesAndNumericFlags() {
+        val result = parser.parse(
+            """{"data":{"sites":[
+                {"key":"wrapped","name":"Wrapped","api":"https://wrapped.example/api","type":"1",
+                 "searchable":0,"quickSearch":"0","enabled":1},
+                {"key":"defaults","name":"Defaults","api":"https://defaults.example/api"}
+            ]}}"""
+        )
+        assertEquals(2, result.imported.size)
+        assertFalse(result.imported[0].searchable)
+        assertFalse(result.imported[0].quickSearch)
+        assertTrue(result.imported[0].enabled)
+        assertTrue(result.imported[1].searchable)
+        assertTrue(result.imported[1].quickSearch)
+        assertTrue(result.imported[1].enabled)
     }
 
     @Test
@@ -32,7 +49,6 @@ class TvBoxJsonConfigParserTest {
                 {"key":"jar","name":"Jar Spider","api":"https://example.com/api","type":1,"jar":"https://example.com/spider.jar"}
             ]}"""
         )
-
         assertEquals(
             listOf(TvBoxRuntimeKind.JAVASCRIPT, TvBoxRuntimeKind.SPIDER_JAR, TvBoxRuntimeKind.SPIDER_JAR),
             result.imported.map { it.runtimeKind }
@@ -54,7 +70,6 @@ class TvBoxJsonConfigParserTest {
                 {"name":"Valid","api":"https://valid.example/api","type":1}
             ]}"""
         )
-
         assertEquals(listOf("Unsupported", "Valid"), result.imported.map { it.name })
         assertEquals(TvBoxRuntimeKind.UNSUPPORTED, result.imported.first().runtimeKind)
         assertFalse(result.imported.first().enabled)
@@ -67,10 +82,8 @@ class TvBoxJsonConfigParserTest {
             {"name":"Same","api":"https://same.example/api"},
             {"name":"Same duplicate","api":"https://same.example/api"}
         ]}"""
-
         val first = parser.parse(json).imported
         val second = parser.parse(json).imported
-
         assertEquals(1, first.size)
         assertEquals(first.single().id, second.single().id)
         assertFalse(first.single().id.isBlank())
