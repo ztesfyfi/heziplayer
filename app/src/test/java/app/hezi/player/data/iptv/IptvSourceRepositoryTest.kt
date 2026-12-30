@@ -24,8 +24,10 @@ class IptvSourceRepositoryTest {
         override suspend fun setEnabled(id: String, enabled: Boolean, updatedAt: Long) {
             rows[id]?.let { rows[id] = it.copy(enabled = enabled, updatedAtEpochMs = updatedAt) }
         }
-        override suspend fun updateEpg(id: String, content: String, updatedAt: Long) {
-            rows[id]?.let { rows[id] = it.copy(epgContent = content, epgUpdatedAtEpochMs = updatedAt) }
+        override suspend fun updateEpg(id: String, content: String, updatedAt: Long): Int {
+            val row = rows[id] ?: return 0
+            rows[id] = row.copy(epgContent = content, epgUpdatedAtEpochMs = updatedAt)
+            return 1
         }
         override suspend fun remove(id: String) { rows.remove(id) }
     }
@@ -78,6 +80,20 @@ class IptvSourceRepositoryTest {
         val guide = repository.loadEpg("saved")
 
         assertEquals("午间新闻", guide.programmes.getValue("cctv1").single().title)
+    }
+
+    @Test
+    fun epgImportFailsIfSourceWasDeletedBeforeSave() = runBlocking {
+        val dao = FakeDao()
+        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser())
+        val xml = """<tv><programme channel="cctv1" start="20261230120000 +0000" stop="20261230130000 +0000"><title>午间新闻</title></programme></tv>"""
+
+        try {
+            repository.importEpgFromHttpsUrl("deleted", "https://epg.example/guide.xml")
+            throw AssertionError("Expected missing source to be rejected")
+        } catch (error: IllegalStateException) {
+            assertTrue(error.message.orEmpty().contains("已删除"))
+        }
     }
 
     @Test
