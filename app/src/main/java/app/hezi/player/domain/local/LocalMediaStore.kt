@@ -34,7 +34,8 @@ data class SavedTvBoxSite(
     val enabled: Boolean = true,
     val sortOrder: Int = 0,
     val optionsJson: String = "{}",
-    val updatedAtEpochMs: Long
+    val updatedAtEpochMs: Long,
+    val subscriptionId: String? = null
 )
 
 interface LocalMediaStore {
