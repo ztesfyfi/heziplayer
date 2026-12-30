@@ -10,6 +10,7 @@ import app.hezi.player.domain.model.MediaKind
 import app.hezi.player.domain.repository.MediaRepository
 import app.hezi.player.ui.state.MediaScreenState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,9 +33,12 @@ class BrowseViewModel(
     private val mutableHasMore = MutableStateFlow(false)
     val hasMore: StateFlow<Boolean> = mutableHasMore.asStateFlow()
     private var currentKind: MediaKind? = null
+    private var categoryJob: Job? = null
 
     fun load(kind: MediaKind) {
-        if (currentKind == kind && mutableCategories.value !is MediaScreenState.Loading) return
+        if (currentKind == kind && mutableCategories.value !is MediaScreenState.Loading &&
+            mutableCategories.value !is MediaScreenState.Error
+        ) return
         currentKind = kind
         currentPage = 1
         mutableHasMore.value = false
@@ -82,14 +86,15 @@ class BrowseViewModel(
     }
 
     private fun loadCategoryPage(categoryId: String, page: Int, append: Boolean) {
-        viewModelScope.launch {
+        categoryJob?.cancel()
+        categoryJob = viewModelScope.launch {
             if (!append) mutableItems.value = MediaScreenState.Loading
             try {
                 val result = repository.getCategoryItems(categoryId, page)
                 currentPage = page
-                mutableHasMore.value = result.isNotEmpty()
                 val previous = if (append) (mutableItems.value as? MediaScreenState.Content)?.value.orEmpty() else emptyList()
                 val combined = (previous + result).distinctBy { it.id }
+                mutableHasMore.value = result.isNotEmpty() && combined.size > previous.size
                 mutableItems.value = if (combined.isEmpty()) MediaScreenState.Empty else MediaScreenState.Content(combined)
             } catch (error: CancellationException) {
                 throw error
