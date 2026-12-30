@@ -19,7 +19,7 @@ class MacCmsJsonTvBoxProvider(
 
     override suspend fun loadCategories(): List<TvBoxCategory> {
         val response = request(mapOf("ac" to "list"))
-        val categories = response.optJSONArray("class") ?: JSONArray()
+        val categories = MacCmsJsonResponse.array(response, "class")
         return buildList {
             for (index in 0 until categories.length()) {
                 val row = categories.optJSONObject(index) ?: continue
@@ -33,7 +33,7 @@ class MacCmsJsonTvBoxProvider(
     override suspend fun loadCategory(categoryId: String, page: Int): List<TvBoxVod> {
         require(categoryId.isNotBlank()) { "分类 ID 不能为空" }
         val response = request(mapOf("ac" to "list", "t" to categoryId, "pg" to page.coerceAtLeast(1).toString()))
-        return parseVodList(response.optJSONArray("list") ?: JSONArray())
+        return parseVodList(MacCmsJsonResponse.array(response, "list"))
     }
 
     override suspend fun search(keyword: String): List<TvBoxVod> {
