@@ -12,6 +12,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,9 +59,16 @@ internal fun PlayerScreen(
     val errorReporter: AppErrorReporter = koinInject()
     val state by coordinator.state.collectAsStateWithLifecycle()
     val latestState by rememberUpdatedState(state)
+    var seekPreview by remember(session) { mutableStateOf<Float?>(null) }
 
     LaunchedEffect(session) {
-        val previous = runCatching { localStore.getProgress(session.mediaStableId) }.getOrNull()
+        val previous = try {
+            localStore.getProgress(session.mediaStableId)
+        } catch (error: Throwable) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            errorReporter.report(AppErrorCategory.STORAGE, "读取观看进度失败", error)
+            null
+        }
         val resumePosition = previous
             ?.takeIf { it.episodeId == session.episodeId && !it.completed }
             ?.positionMs ?: 0L
@@ -139,8 +149,14 @@ internal fun PlayerScreen(
         }
 
         Slider(
-            value = if (state.durationMs > 0L) state.positionMs.toFloat().coerceIn(0f, state.durationMs.toFloat()) else 0f,
-            onValueChange = { coordinator.seekTo(it.toLong()) },
+            value = seekPreview ?: if (state.durationMs > 0L) {
+                state.positionMs.toFloat().coerceIn(0f, state.durationMs.toFloat())
+            } else 0f,
+            onValueChange = { seekPreview = it },
+            onValueChangeFinished = {
+                seekPreview?.let { coordinator.seekTo(it.toLong()) }
+                seekPreview = null
+            },
             valueRange = 0f..(state.durationMs.coerceAtLeast(1L).toFloat()),
             enabled = state.durationMs > 0L
         )
