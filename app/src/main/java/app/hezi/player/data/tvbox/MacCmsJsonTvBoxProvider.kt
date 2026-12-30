@@ -3,6 +3,7 @@ package app.hezi.player.data.tvbox
 import android.net.Uri
 import app.hezi.player.data.network.NetworkClient
 import java.io.IOException
+import java.net.URI
 import org.json.JSONArray
 import org.json.JSONObject
 
