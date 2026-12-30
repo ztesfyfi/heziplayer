@@ -28,7 +28,7 @@ class TvBoxConfigRepository(
                 name = site.name,
                 baseUrl = site.api,
                 apiType = "MACCMS_JSON",
-                enabled = true,
+                enabled = site.enabled,
                 sortOrder = index,
                 optionsJson = JSONObject()
                     .put("searchable", site.searchable)
@@ -78,6 +78,7 @@ class TvBoxConfigRepository(
                     .put("type", 1)
                     .put("searchable", options.optBoolean("searchable", true))
                     .put("quickSearch", options.optBoolean("quickSearch", true))
+                    .put("enabled", site.enabled)
             )
         }
         return JSONObject().put("sites", array).toString(2)
