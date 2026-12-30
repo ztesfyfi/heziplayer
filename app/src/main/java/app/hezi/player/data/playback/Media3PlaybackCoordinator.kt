@@ -148,6 +148,14 @@ class Media3PlaybackCoordinator(
         mutableState.value = mutableState.value.copy(playbackSpeed = safeSpeed)
     }
 
+    override fun setSubtitlesEnabled(enabled: Boolean) {
+        val current = player ?: return
+        current.trackSelectionParameters = current.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !enabled)
+            .build()
+        publishState()
+    }
+
     override fun selectTrack(type: PlaybackTrackType, trackId: String?) {
         val current = player ?: return
         val trackType = if (type == PlaybackTrackType.AUDIO) C.TRACK_TYPE_AUDIO else C.TRACK_TYPE_TEXT
