@@ -50,13 +50,13 @@ The Settings screen now connects the file picker, URL input, site enable/disable
 
 ## Error reporting
 
-`AppErrorReporter` exposes a buffered event stream with NETWORK, SOURCE_CONFIG, PARSING, STORAGE, PLAYBACK, and UNKNOWN categories. TVBox network and JSON parsing failures are classified and reported. A global user-facing error center is still missing; the event stream is not yet collected by the app shell. Some settings operations currently show local status text.
+`AppErrorReporter` exposes a buffered event stream with NETWORK, SOURCE_CONFIG, PARSING, STORAGE, PLAYBACK, and UNKNOWN categories. TVBox network and JSON parsing failures are classified and reported. The app shell collects the event stream and displays messages through a global Material 3 Snackbar host. Library observation/removal and playback-preference persistence failures are classified as STORAGE errors; coroutine cancellation is rethrown rather than converted into an application error.
 
 ## Not implemented yet
 
 - Movies/Series browse destinations are still scaffolding; Home, Search and Detail use the TVBox-backed repository.
 - Library uses Room favorites and continue-watching data.
-- Settings connects playback preference controls to DataStore.
+- Settings connects playback preference controls to DataStore; DataStore read I/O failures fall back to defaults, while write failures are reported.
 - Media3 engine, dedicated WebView playback surface, and playback coordinator implementation are pending.
 - IPTV playlist parsing, Xtream Codes, XMLTV EPG, and live channel UI are pending.
 - Poster image loading/caching is not implemented; cards still use text/placeholder artwork.
