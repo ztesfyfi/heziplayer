@@ -17,12 +17,37 @@ class TvBoxConfigRepository(
 ) {
     fun observeSites(): Flow<List<SavedTvBoxSite>> = localStore.observeTvBoxSites()
 
-    suspend fun importJson(json: String): TvBoxConfigImportResult {
+    /** Parse and validate without changing the local site pool. */
+    fun previewJson(json: String): TvBoxConfigImportResult {
         val result = parser.parse(json)
+        require(result.runnableCount > 0) {
+            "配置中没有可用的 type=1 JSON API 站点；本次未修改现有配置"
+        }
+        return result
+    }
+
+    /**
+     * Import is append-only. Existing sites are never removed or overwritten by another
+     * JSON document. Identical (id, API) entries are skipped; conflicting IDs are namespaced.
+     * A later subscription implementation will replace only the site set owned by that
+     * subscription, never the global pool.
+     */
+    suspend fun importJson(json: String): TvBoxConfigImportResult {
+        val result = previewJson(json)
+        val existing = localStore.observeTvBoxSites().first()
+        val existingById = existing.associateBy { it.id }.toMutableMap()
         val now = System.currentTimeMillis()
-        localStore.saveTvBoxSites(result.imported.mapIndexed { index, site ->
-            SavedTvBoxSite(
-                id = site.id,
+        val additions = result.imported.mapNotNull { site ->
+            val sameId = existingById[site.id]
+            if (sameId != null && sameId.baseUrl == site.api) return@mapNotNull null
+
+            val targetId = if (sameId == null) site.id else namespacedId(site.id, site.api)
+            if (existingById[targetId]?.baseUrl == site.api) return@mapNotNull null
+            require(existingById[targetId] == null) {
+                "站点标识冲突且无法安全合并：${site.name}；本次未修改现有配置"
+            }
+            val saved = SavedTvBoxSite(
+                id = targetId,
                 name = site.name,
                 baseUrl = site.api,
                 apiType = when (site.runtimeKind) {
@@ -32,7 +57,7 @@ class TvBoxConfigRepository(
                     TvBoxRuntimeKind.UNSUPPORTED -> "TVBOX_UNSUPPORTED"
                 },
                 enabled = site.enabled,
-                sortOrder = index,
+                sortOrder = existing.size + additionsCount(existingById, existing.size),
                 optionsJson = JSONObject()
                     .put("rawType", site.type)
                     .put("searchable", site.searchable)
@@ -44,8 +69,23 @@ class TvBoxConfigRepository(
                     .toString(),
                 updatedAtEpochMs = now
             )
-        })
+            existingById[targetId] = saved
+            saved
+        }
+        // One DAO upsert batch; no pre-existing site is deleted.
+        if (additions.isNotEmpty()) localStore.saveTvBoxSites(additions)
         return result
+    }
+
+    private fun additionsCount(existing: Map<String, SavedTvBoxSite>, initialSize: Int): Int =
+        (existing.size - initialSize).coerceAtLeast(0)
+
+    private fun namespacedId(originalId: String, api: String): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(api.toByteArray())
+            .take(6)
+            .joinToString("") { "%02x".format(it) }
+        return "$originalId-$digest"
     }
 
     suspend fun importFromUrl(address: String): TvBoxConfigImportResult {
