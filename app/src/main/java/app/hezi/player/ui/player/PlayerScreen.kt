@@ -137,7 +137,7 @@ internal fun PlayerScreen(
         } finally {
             withContext(NonCancellable) {
                 persist(latestState.positionMs, latestState.durationMs)
-                // The screen owns the active viewing activeSession. Release the stream and decoder
+                // The screen owns the active viewing session. Release the stream and decoder
                 // resources after the final progress write; the next visit resumes from Room.
     LaunchedEffect(state.playbackEnded, activeSession.episodeId, preferences.autoPlayNextEpisode) {
         if (!state.playbackEnded || !preferences.autoPlayNextEpisode) return@LaunchedEffect
@@ -211,7 +211,7 @@ internal fun PlayerScreen(
 
         if (state.errorMessage != null) {
             Text(state.errorMessage.orEmpty(), color = Color(0xFFFF8A80))
-            Button(onClick = { coordinator.play(PlaybackSource.NativeStream(session.playbackUrl), state.positionMs) }) {
+            Button(onClick = { coordinator.play(PlaybackSource.NativeStream(activeSession.playbackUrl), state.positionMs) }) {
                 Text("重试播放")
             }
         } else if (state.isBuffering) {
