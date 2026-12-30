@@ -13,6 +13,9 @@ import app.hezi.player.domain.error.AppErrorReporter
 import app.hezi.player.domain.local.LocalMediaStore
 import app.hezi.player.domain.repository.MediaRepository
 import app.hezi.player.domain.preferences.PlayerPreferencesRepository
+import app.hezi.player.ui.home.HomeViewModel
+import app.hezi.player.ui.search.SearchViewModel
+import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
 
@@ -33,4 +36,6 @@ val appModule = module {
     single { TvBoxConfigRepository(get(), get()) }
     single { TvBoxProviderFactory(get()) }
     single<MediaRepository> { TvBoxMediaRepository(get(), get()) }
+    viewModel { HomeViewModel(get(), get()) }
+    viewModel { SearchViewModel(get(), get()) }
 }
