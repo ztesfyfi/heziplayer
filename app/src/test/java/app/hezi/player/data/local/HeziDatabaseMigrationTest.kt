@@ -36,10 +36,10 @@ class HeziDatabaseMigrationTest {
             assertEquals("Legacy site", site?.name)
             // Pre-existing manually imported sites remain outside any subscription.
             assertEquals(null, site?.subscriptionId)
-            database.query("SELECT name FROM sqlite_master WHERE type='table' AND name='config_subscriptions'").use {
+            database.openHelper.writableDatabase.query("SELECT name FROM sqlite_master WHERE type='table' AND name='config_subscriptions'").use {
                 assertEquals(true, it.moveToFirst())
             }
-            database.query("SELECT name FROM sqlite_master WHERE type='table' AND name='config_snapshots'").use {
+            database.openHelper.writableDatabase.query("SELECT name FROM sqlite_master WHERE type='table' AND name='config_snapshots'").use {
                 assertEquals(true, it.moveToFirst())
             }
             // IPTV sources were introduced in v2, so a v1 database has no playlist rows to preserve.
