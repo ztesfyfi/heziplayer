@@ -50,6 +50,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -130,7 +132,7 @@ private fun DetailContent(detail: MediaDetail, twoPane: Boolean, onPlay: (Episod
     if (twoPane) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             Column(Modifier.weight(1f)) {
-                DetailHero(detail.media.title)
+                DetailHero(detail.media.title, detail.media.posterUrl)
                 Spacer(Modifier.height(18.dp))
                 DetailMetadata(detail)
             }
@@ -142,7 +144,7 @@ private fun DetailContent(detail: MediaDetail, twoPane: Boolean, onPlay: (Episod
         }
     } else {
         Column {
-            DetailHero(detail.media.title)
+            DetailHero(detail.media.title, detail.media.posterUrl)
             Spacer(Modifier.height(18.dp))
             DetailMetadata(detail)
             Spacer(Modifier.height(22.dp))
@@ -154,13 +156,31 @@ private fun DetailContent(detail: MediaDetail, twoPane: Boolean, onPlay: (Episod
 }
 
 @Composable
-private fun DetailHero(title: String) {
+private fun DetailHero(title: String, posterUrl: String?) {
     Box(
         Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(20.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF51402D), Color(0xFF1C2430), AppBg))),
         contentAlignment = Alignment.BottomStart
     ) {
-        Text(title, color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(22.dp))
+        if (!posterUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = posterUrl,
+                contentDescription = "$title 海报",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        }
+        Box(
+            Modifier.fillMaxSize()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xD9000000))))
+        )
+        Text(
+            title,
+            color = Color.White,
+            fontSize = 27.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(22.dp)
+        )
     }
 }
 
