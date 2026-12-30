@@ -54,6 +54,7 @@ import app.hezi.player.domain.model.MediaItem
 import app.hezi.player.domain.model.MediaDetail
 import app.hezi.player.domain.repository.MediaSection
 import app.hezi.player.ui.home.HomeViewModel
+import app.hezi.player.ui.detail.DetailViewModel
 import app.hezi.player.ui.search.SearchViewModel
 import app.hezi.player.ui.state.MediaScreenState
 import org.koin.androidx.compose.koinViewModel
@@ -342,54 +343,6 @@ private fun MediaItemCard(item: MediaItem, onClick: () -> Unit) {
 }
 
 @Composable
-private fun MediaRow(title: String, hint: String, onOpenDetail: (String) -> Unit) {
-    Column {
-        Text(title, color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(4.dp))
-        Text(hint, color = TextMuted, fontSize = 11.sp)
-        Spacer(Modifier.height(12.dp))
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            listOf(
-                Showcase("内容卡片", "海报与影片信息", Color(0xFF343D4E)),
-                Showcase("多站点聚合", "统一展示与筛选", Color(0xFF49372F)),
-                Showcase("继续观看", "记录播放位置", Color(0xFF293F3A)),
-                Showcase("分类浏览", "电影 · 剧集 · 动漫", Color(0xFF3A354B))
-            ).forEach { item ->
-                ShowcaseCard(item, onClick = { onOpenDetail(item.title) })
-            }
-        }
-    }
-    Spacer(Modifier.height(26.dp))
-}
-
-@Composable
-private fun ShowcaseCard(item: Showcase, onClick: () -> Unit) {
-    var focused by rememberSaveable(item.title) { mutableStateOf(false) }
-    Column(
-        Modifier.width(142.dp)
-            .onFocusChanged { focused = it.isFocused }
-            .graphicsLayer { val scale = if (focused) 1.06f else 1f; scaleX = scale; scaleY = scale }
-            .border(if (focused) 2.dp else 0.dp, if (focused) Accent else Color.Transparent, RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-    ) {
-        Box(
-            Modifier.fillMaxWidth().height(190.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Brush.verticalGradient(listOf(item.tone, Color(0xFF171B24)))),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("HEZI", color = Color.White.copy(alpha = 0.55f), fontSize = 20.sp, fontWeight = FontWeight.Black)
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(item.title, color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        Text(item.subtitle, color = TextMuted, fontSize = 10.sp)
-    }
-}
-
-@Composable
 private fun BrowseScreen(title: String, description: String, onOpenDetail: (String) -> Unit) {
     Text(description, color = TextMuted, fontSize = 13.sp)
     Spacer(Modifier.height(20.dp))
@@ -488,7 +441,7 @@ private fun SettingsCard(title: String, description: String) {
 
 @Composable
 private fun DetailScreen(itemId: String, twoPane: Boolean, onBack: () -> Unit) {
-    val viewModel: app.hezi.player.ui.detail.DetailViewModel = koinViewModel()
+    val viewModel: DetailViewModel = koinViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(itemId) { viewModel.load(itemId) }
 
@@ -545,10 +498,10 @@ private fun DetailHero(title: String) {
 private fun DetailMetadata(detail: MediaDetail) {
     Text("影片详情", color = TextMain, fontSize = 21.sp, fontWeight = FontWeight.Bold)
     val metadata = buildList {
-        detail.media.year.takeIf(String::isNotBlank)?.let(::add)
-        detail.genres.takeIf(List<String>::isNotEmpty)?.joinToString(" / ")?.let(::add)
-        detail.directors.takeIf(List<String>::isNotEmpty)?.joinToString("、")?.let { add("导演：$it") }
-        detail.actors.takeIf(List<String>::isNotEmpty)?.joinToString("、")?.let { add("主演：$it") }
+        if (detail.media.year.isNotBlank()) add(detail.media.year)
+        if (detail.genres.isNotEmpty()) add(detail.genres.joinToString(" / "))
+        if (detail.directors.isNotEmpty()) add("导演：${detail.directors.joinToString("、")}")
+        if (detail.actors.isNotEmpty()) add("主演：${detail.actors.joinToString("、")}")
     }
     Spacer(Modifier.height(8.dp))
     Text(metadata.joinToString(" · ").ifBlank { "暂无更多元数据" }, color = TextMuted, fontSize = 12.sp)
