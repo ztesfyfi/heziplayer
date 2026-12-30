@@ -10,7 +10,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class IptvSourceRepositoryTest {
     private class FakeDao : IptvSourceDao {
         val rows = linkedMapOf<String, IptvSourceEntity>()
