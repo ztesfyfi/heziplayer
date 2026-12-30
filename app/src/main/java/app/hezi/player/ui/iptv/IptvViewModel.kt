@@ -93,6 +93,11 @@ class IptvViewModel(
         }
     }
 
+    fun reportImportError(message: String) {
+        mutableStatus.value = message
+        errorReporter.report(AppErrorCategory.STORAGE, message)
+    }
+
     fun remove(id: String) {
         viewModelScope.launch {
             try {
