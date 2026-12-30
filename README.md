@@ -23,7 +23,7 @@ TVBox owns source compatibility and content resolution:
 IPTV is a separate capability:
 
 - Local M3U/M3U8 and TXT playlist import.
-- HTTPS playlist import and Xtream Codes playlist retrieval.
+- HTTP(S) playlist import (including user-configured LAN/NAS/Docker endpoints) and Xtream Codes playlist retrieval.
 - XMLTV EPG import, programme parsing, and channel-to-programme display.
 - Source management and a dedicated first-level Live TV destination.
 
@@ -41,7 +41,7 @@ The following reflects code merged into `main`. Open pull requests and physical-
 
 ### TVBox VOD
 
-- TVBox JSON configuration parsing, validation, import, persistence, enable/disable, removal, and export.
+- TVBox JSON configuration parsing, validation/preflight, append-only import, persistence, enable/disable, removal, and export.
 - Executable type=1 MacCMS-style JSON API provider: categories, category pages, search, detail, play sources, and episodes.
 - Multi-provider search with per-site failure isolation and title/year deduplication.
 - Shared OkHttp-based network client, response-size limits, and coroutine cancellation safety.
@@ -52,13 +52,13 @@ The following reflects code merged into `main`. Open pull requests and physical-
 ### IPTV and EPG
 
 - M3U/M3U8 and TXT playlist parsing.
-- HTTPS playlist import and Xtream Codes playlist retrieval.
+- HTTP(S) playlist import and Xtream Codes playlist retrieval.
 - Room-backed source persistence and source management.
 - XMLTV parsing and EPG programme display in the live-channel list.
 - Dedicated first-level IPTV navigation destination.
 - Import-size limits, off-main-thread parsing, and source-deletion race protection.
 
-Automatic scheduled refresh, retry/backoff, robust real-world EPG matching, full Xtream EPG retrieval, and real-source playback validation remain in progress. A conservative XMLTV channel-name auto-matching change is under review and is not yet part of `main`.
+MediaHub publish-token subscription, per-subscription site ownership, ETag/local snapshots, automatic scheduled refresh, retry/backoff, robust real-world EPG matching, full Xtream EPG retrieval, and real-source playback validation remain in progress. A conservative XMLTV channel-name auto-matching change is under review and is not yet part of `main`.
 
 ### Playback and artwork
 
@@ -72,7 +72,7 @@ Network interruption recovery, bounded retry/source fallback, process recreation
 
 ### Persistence
 
-Room database: `hezi-player.db`, schema version 1.
+Room database: `hezi-player.db`, schema version 3. Migrations 1→2 and 2→3 are registered and the v1→v3 migration regression test is merged. The generated v3 schema is available as a CI artifact; the repository JSON file is still pending.
 
 | Table | Purpose |
 |---|---|
@@ -81,7 +81,7 @@ Room database: `hezi-player.db`, schema version 1.
 | `tvbox_sites` | Imported TVBox site definitions and enable/order state |
 | `iptv_sources` | IPTV playlist/source definitions and EPG content |
 
-DataStore stores playback engine, speed, preferred quality, subtitle settings, resume/autoplay behavior, and the WebView URL template. The generated Room schema baseline and migration verification remain outstanding.
+DataStore stores playback engine, speed, preferred quality, subtitle settings, resume/autoplay behavior, and the WebView URL template. The generated Room schema artifact and migration verification are available from CI; committing the generated JSON schema into the repository remains outstanding.
 
 ## Architecture
 

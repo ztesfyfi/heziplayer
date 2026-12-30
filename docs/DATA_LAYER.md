@@ -6,7 +6,7 @@ This document separates code that exists from complete user-facing workflows and
 
 ## Local persistence
 
-Room database: `hezi-player.db`, schema version 1.
+Room database: `hezi-player.db`, schema version 3. Migrations 1→2 and 2→3 are registered; the v1→v3 Robolectric migration regression test verifies legacy favorites, watch progress, TVBox sites, IPTV sources, and v3 EPG fields. CI exports the generated v3 Room schema artifact; committing the generated JSON into `app/schemas` remains a tracked follow-up.
 
 | Table | Purpose |
 |---|---|
@@ -15,7 +15,7 @@ Room database: `hezi-player.db`, schema version 1.
 | `tvbox_sites` | Imported TVBox site definitions and enable/order state |
 | `iptv_sources` | IPTV source definitions and source metadata |
 
-Domain-facing access is through `LocalMediaStore`; UI/domain code does not depend on Room entities or DAOs. Room schema export is configured at `app/schemas`. The generated version-1 JSON baseline still needs to be produced by KSP and committed. Destructive migration fallback is not enabled; see [Room migration policy](ROOM_MIGRATIONS.md).
+Domain-facing access is through `LocalMediaStore`; UI/domain code does not depend on Room entities or DAOs. Room schema export is configured at `app/schemas`. The generated version-3 JSON is produced by KSP and uploaded as a CI artifact. The repository schema file still needs to be committed; do not hand-author historical schema JSON. Destructive migration fallback is not enabled; see [Room migration policy](ROOM_MIGRATIONS.md).
 
 DataStore preferences are implemented through `PlayerPreferencesRepository` and include default playback engine, playback speed, preferred quality, subtitle enabled/scale, resume behavior, autoplay-next behavior, and WebView player URL template.
 
@@ -31,7 +31,7 @@ Implemented in `data/tvbox`:
 
 - Parse TVBox JSON configuration containing a `sites` array.
 - Validate site name, HTTP(S) API URL, and provider type.
-- Import JSON configuration from text or a remote HTTP(S) URL; persist, enable/disable, remove, and export saved sites.
+- Import JSON configuration from text or a remote HTTP(S) URL; preflight requires at least one runnable type=1 site, manual imports append without deleting or overwriting existing sites, and users can enable/disable, remove, and export saved sites.
 - Recognize and preserve metadata for MacCMS JSON, JavaScript, Spider/JAR, and unsupported site types.
 - Create executable providers only for enabled type=1 MacCMS-style JSON API sites.
 - Load categories, category pages, search results, VOD details, play sources, and episodes for supported JSON providers.
@@ -40,7 +40,7 @@ Implemented in `data/tvbox`:
 
 ### TVBox compatibility boundary
 
-This is not full TVBox compatibility. JavaScript and Spider/JAR metadata recognition does not mean those runtimes execute. No remote JS or JAR execution is enabled. A play ID is accepted only when it is already a direct HTTP(S) media URL; non-direct parser identifiers return an explicit unsupported-parser error. The Settings screen connects source import, URL input, enable/disable/delete, and JSON export/share. Automatic scheduled source refresh and a dedicated restore workflow remain future work.
+This is not full TVBox compatibility. JavaScript and Spider/JAR metadata recognition does not mean those runtimes execute. No remote JS or JAR execution is enabled. A play ID is accepted only when it is already a direct HTTP(S) media URL; non-direct parser identifiers return an explicit unsupported-parser error. The Settings screen connects source import, URL input, enable/disable/delete, and JSON export/share. MediaHub token subscriptions, per-subscription ownership, ETag snapshots, automatic scheduled source refresh, and a dedicated restore workflow remain future work.
 
 ## IPTV and EPG
 
@@ -97,4 +97,4 @@ Remaining gaps include:
 - IPTV refresh, EPG matching, and real-stream regression suites.
 - Automated UI/navigation tests and physical phone, tablet, and Android TV/remote validation.
 
-No real-source end-to-end or physical-device validation is claimed by this document.
+Home currently loads enabled providers serially; bounded concurrency, per-site timeout, and snapshot-first rendering remain outstanding. No real-source end-to-end or physical-device validation is claimed by this document.
