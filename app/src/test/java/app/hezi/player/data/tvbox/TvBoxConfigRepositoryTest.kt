@@ -53,7 +53,13 @@ class TvBoxConfigRepositoryTest {
         val store = FakeStore(listOf(existing))
         val repository = TvBoxConfigRepository(TvBoxJsonConfigParser(), store, NetworkClient())
         val jsOnly = """{"sites":[{"key":"js","name":"JS","api":"https://example.com/provider.js","type":2}]}"""
-        assertThrows(IllegalArgumentException::class.java) { repository.importJson(jsOnly) }
+        val failure = try {
+            repository.importJson(jsOnly)
+            null
+        } catch (error: IllegalArgumentException) {
+            error
+        }
+        org.junit.Assert.assertNotNull(failure)
         assertEquals(listOf(existing), store.sites.value)
         assertEquals(0, store.writeCount)
     }
