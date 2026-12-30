@@ -30,7 +30,7 @@ class MacCmsJsonTvBoxProvider(
         }
     }
 
-    suspend fun loadCategory(categoryId: String, page: Int = 1): List<TvBoxVod> {
+    override suspend fun loadCategory(categoryId: String, page: Int): List<TvBoxVod> {
         require(categoryId.isNotBlank()) { "分类 ID 不能为空" }
         val response = request(mapOf("ac" to "list", "t" to categoryId, "pg" to page.coerceAtLeast(1).toString()))
         return parseVodList(response.optJSONArray("list") ?: JSONArray())
@@ -58,6 +58,10 @@ class MacCmsJsonTvBoxProvider(
             name = title,
             poster = row.optString("vod_pic").takeIf(String::isNotBlank),
             content = row.optString("vod_content"),
+            year = row.optString("vod_year").takeIf(String::isNotBlank),
+            director = row.optString("vod_director").takeIf(String::isNotBlank),
+            actor = row.optString("vod_actor").takeIf(String::isNotBlank),
+            genre = row.optString("vod_class").takeIf(String::isNotBlank),
             playSources = sources
         )
     }
@@ -91,6 +95,8 @@ class MacCmsJsonTvBoxProvider(
             if (status !in 200..299) throw TvBoxNetworkException("站点请求失败（HTTP $status）")
             runCatching { JSONObject(body) }
                 .getOrElse { throw TvBoxParseException("站点返回内容不是有效 JSON", it) }
+        } catch (error: TvBoxNetworkException) {
+            throw error
         } catch (error: IOException) {
             throw TvBoxNetworkException("无法连接站点：${error.message ?: "网络异常"}", error)
         } finally {
@@ -109,7 +115,8 @@ class MacCmsJsonTvBoxProvider(
                     id = id,
                     name = name,
                     poster = row.optString("vod_pic").takeIf(String::isNotBlank),
-                    remarks = row.optString("vod_remarks").takeIf(String::isNotBlank)
+                    remarks = row.optString("vod_remarks").takeIf(String::isNotBlank),
+                    year = row.optString("vod_year").takeIf(String::isNotBlank)
                 )
             )
         }
@@ -117,12 +124,12 @@ class MacCmsJsonTvBoxProvider(
 
     private fun parsePlaySources(flagsValue: String, urlsValue: String): List<TvBoxPlaySource> {
         if (flagsValue.isBlank() || urlsValue.isBlank()) return emptyList()
-        val flags = flagsValue.split("$$$")
-        val sourceBlocks = urlsValue.split("$$$")
+        val flags = flagsValue.split("\\$\\$\\$")
+        val sourceBlocks = urlsValue.split("\\$\\$\\$")
         return flags.mapIndexedNotNull { index, flag ->
             val block = sourceBlocks.getOrNull(index).orEmpty()
             val episodes = block.split("#").mapIndexedNotNull { episodeIndex, raw ->
-                val pair = raw.split("$", limit = 2)
+                val pair = raw.split("\\$", limit = 2)
                 if (pair.size != 2 || pair[1].isBlank()) null
                 else TvBoxEpisode(
                     name = pair[0].ifBlank { "第 ${episodeIndex + 1} 集" },
