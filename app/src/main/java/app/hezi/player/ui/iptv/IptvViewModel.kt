@@ -129,6 +129,7 @@ class IptvViewModel(
                 val guide = repository.importEpgFromHttpsUrl(sourceId, address)
                 if (mutableSelectedSourceId.value == sourceId) {
                     mutableEpgGuide.value = guide
+                    mutableGroups.value = EpgChannelMatcher.attachMissingIds(mutableGroups.value, guide.channelNames)
                     mutableStatus.value = "EPG 节目单导入成功"
                 }
             } catch (error: CancellationException) {
