@@ -3,7 +3,6 @@ package app.hezi.player.ui.player
 import android.net.Uri
 import android.os.Build
 import android.webkit.CookieManager
-import android.webkit.SafeBrowsingResponse
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -121,7 +120,6 @@ internal fun WebViewPlayerScreen(
                 removeAllViews()
                 destroy()
             }
-            webView = null
         }
     }
 }
