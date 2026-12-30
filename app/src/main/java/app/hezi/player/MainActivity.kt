@@ -31,11 +31,15 @@ import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSiz
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import app.hezi.player.domain.error.AppErrorReporter
+import app.hezi.player.domain.model.IptvChannel
+import app.hezi.player.domain.model.MediaId
+import app.hezi.player.domain.model.PlaybackUrl
 import app.hezi.player.ui.components.EmptyState
 import app.hezi.player.ui.detail.DetailScreen
 import app.hezi.player.ui.home.BrowseScreen
 import app.hezi.player.ui.home.HomeScreen
 import app.hezi.player.ui.library.LibraryScreen
+import app.hezi.player.ui.iptv.IptvScreen
 import app.hezi.player.ui.player.PlayerScreen
 import app.hezi.player.ui.player.PlaybackSession
 import app.hezi.player.ui.navigation.BottomNavigation
@@ -84,6 +88,16 @@ private fun HeziPlayerApp(activity: ComponentActivity) {
     val destination = Destination.valueOf(destinationName)
     val errorReporter: AppErrorReporter = koinInject()
     val snackbarHostState = remember { SnackbarHostState() }
+    val openIptvChannel: (IptvChannel) -> Unit = { channel ->
+        playbackSession = PlaybackSession(
+            mediaStableId = MediaId("iptv", channel.id).encoded,
+            title = channel.name,
+            posterUrl = channel.logoUrl,
+            episodeId = channel.id,
+            episodeTitle = "直播",
+            playbackUrl = PlaybackUrl(channel.streamUrl, channel.headers)
+        )
+    }
 
     LaunchedEffect(errorReporter) {
         errorReporter.errors.collect { error ->
@@ -135,7 +149,8 @@ private fun HeziPlayerApp(activity: ComponentActivity) {
                                 destination,
                                 searchText,
                                 onSearchChange = { searchText = it },
-                                onOpenDetail = { selectedItemId = it }
+                                onOpenDetail = { selectedItemId = it },
+                                onPlayChannel = openIptvChannel
                             )
                         }
                     }
@@ -192,7 +207,8 @@ private fun DestinationScreen(
     destination: Destination,
     searchText: String,
     onSearchChange: (String) -> Unit,
-    onOpenDetail: (String) -> Unit
+    onOpenDetail: (String) -> Unit,
+    onPlayChannel: (IptvChannel) -> Unit
 ) {
     Text(
         "HEZIPLAYER",
@@ -207,6 +223,7 @@ private fun DestinationScreen(
 
     when (destination) {
         Destination.HOME -> HomeScreen(onOpenDetail)
+        Destination.IPTV -> IptvScreen(onPlayChannel)
         Destination.MOVIES -> BrowseScreen("电影", "从已启用的 TVBox 站点聚合电影内容。", onOpenDetail)
         Destination.SERIES -> BrowseScreen("剧集", "剧集、综艺与动漫将由 TVBox 站点提供。", onOpenDetail)
         Destination.SEARCH -> SearchScreen(searchText, onSearchChange, onOpenDetail)
