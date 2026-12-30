@@ -41,9 +41,9 @@ class MediaPersistenceDaoTest {
         val dao = database.tvBoxSiteDao()
         dao.upsertAll(
             listOf(
-                TvBoxSiteEntity("b", "Beta", "https://b.example/api.php", "MACCMS_JSON", true, 2, "{}", 10),
-                TvBoxSiteEntity("a", "Alpha", "https://a.example/api.php", "MACCMS_JSON", true, 1, "{}", 10),
-                TvBoxSiteEntity("c", "Disabled", "https://c.example/api.php", "MACCMS_JSON", false, 0, "{}", 10)
+                TvBoxSiteEntity(id = "b", name = "Beta", baseUrl = "https://b.example/api.php", apiType = "MACCMS_JSON", enabled = true, sortOrder = 2, optionsJson = "{}", updatedAtEpochMs = 10),
+                TvBoxSiteEntity(id = "a", name = "Alpha", baseUrl = "https://a.example/api.php", apiType = "MACCMS_JSON", enabled = true, sortOrder = 1, optionsJson = "{}", updatedAtEpochMs = 10),
+                TvBoxSiteEntity(id = "c", name = "Disabled", baseUrl = "https://c.example/api.php", apiType = "MACCMS_JSON", enabled = false, sortOrder = 0, optionsJson = "{}", updatedAtEpochMs = 10)
             )
         )
 
