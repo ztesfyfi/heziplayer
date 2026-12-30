@@ -9,6 +9,11 @@ import app.hezi.player.data.network.NetworkAccessPolicy
 import app.hezi.player.data.network.NetworkTextClient
 import app.hezi.player.domain.local.SavedTvBoxSite
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.json.JSONObject
@@ -70,12 +75,14 @@ class MediaHubSubscriptionRepository(
         }
     }
 
-    suspend fun refreshEnabled(): Map<String, SubscriptionRefreshResult> {
-        val results = linkedMapOf<String, SubscriptionRefreshResult>()
-        subscriptions.getEnabled().forEach { subscription ->
-            results[subscription.id] = refresh(subscription.id)
-        }
-        return results
+    suspend fun refreshEnabled(): Map<String, SubscriptionRefreshResult> = coroutineScope {
+        val enabled = subscriptions.getEnabled()
+        val semaphore = Semaphore(MAX_CONCURRENT_SUBSCRIPTION_REFRESHES)
+        enabled.map { subscription ->
+            async {
+                subscription.id to semaphore.withPermit { refresh(subscription.id) }
+            }
+        }.awaitAll().toMap()
     }
 
     suspend fun refresh(subscriptionId: String): SubscriptionRefreshResult {
@@ -257,6 +264,7 @@ class MediaHubSubscriptionRepository(
 
     private companion object {
         const val MAX_SUBSCRIPTION_BYTES = 8 * 1024 * 1024
+        const val MAX_CONCURRENT_SUBSCRIPTION_REFRESHES = 3
         const val MAX_SUBSCRIPTION_SITES = 500
         const val SUBSCRIPTION_READ_TIMEOUT_MS = 20_000
         const val SNAPSHOT_HISTORY_LIMIT = 5

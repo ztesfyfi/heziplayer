@@ -8,6 +8,7 @@ import app.hezi.player.data.local.entity.TvBoxSiteEntity
 import app.hezi.player.data.network.NetworkAccessPolicy
 import app.hezi.player.data.network.NetworkTextClient
 import app.hezi.player.data.network.NetworkTextResponse
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -18,6 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.atomic.AtomicInteger
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
@@ -116,6 +118,21 @@ class MediaHubSubscriptionRepositoryTest {
     }
 
     @Test
+    fun refreshEnabledUsesBoundedConcurrencyAndRefreshesEverySubscription() = runBlocking {
+        repeat(7) { index ->
+            repository.addSubscription("Subscription $index", "https://sub$index.example/p/token.json")
+        }
+        http.response = NetworkTextResponse(200, payload("site"), null, null, "1")
+        http.delayMs = 60
+
+        val results = repository.refreshEnabled()
+
+        assertEquals(7, results.size)
+        assertTrue(results.values.all { it is SubscriptionRefreshResult.Updated })
+        assertTrue(http.maxConcurrent.get() in 2..3)
+    }
+
+    @Test
     fun removingSubscriptionDeletesOnlyItsSitesAndSnapshots() = runBlocking {
         val first = repository.addSubscription("First", "https://one.example/p/a.json")
         val second = repository.addSubscription("Second", "https://two.example/p/b.json")
@@ -152,6 +169,9 @@ class MediaHubSubscriptionRepositoryTest {
     private class FakeNetworkTextClient : NetworkTextClient {
         var response = NetworkTextResponse(200, """{"sites":[]}""", null, null, null)
         var lastHeaders: Map<String, String> = emptyMap()
+        var delayMs: Long = 0
+        private val active = AtomicInteger()
+        val maxConcurrent = AtomicInteger()
 
         override suspend fun getTextResponse(
             address: String,
@@ -167,7 +187,14 @@ class MediaHubSubscriptionRepositoryTest {
             assertEquals(NetworkAccessPolicy.USER_CONFIGURED, accessPolicy)
             assertTrue(200 in acceptedStatusCodes)
             assertTrue(304 in acceptedStatusCodes)
-            return response
+            val now = active.incrementAndGet()
+            maxConcurrent.updateAndGet { previous -> maxOf(previous, now) }
+            try {
+                if (delayMs > 0) delay(delayMs)
+                return response
+            } finally {
+                active.decrementAndGet()
+            }
         }
     }
 }
