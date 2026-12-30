@@ -15,14 +15,14 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class HeziDatabaseMigrationTest {
     @Test
-    fun migratesVersion1To3PreservesLegacyDataAndCreatesEpgColumns() = runBlocking {
+    fun migratesVersion1To4PreservesLegacyDataAndCreatesSubscriptionStorage() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val databaseName = "migration-v1-v3.db"
+        val databaseName = "migration-v1-v4.db"
         context.deleteDatabase(databaseName)
         createVersion1Database(context, databaseName)
 
         val database = Room.databaseBuilder(context, HeziDatabase::class.java, databaseName)
-            .addMigrations(HeziDatabase.MIGRATION_1_2, HeziDatabase.MIGRATION_2_3)
+            .addMigrations(HeziDatabase.MIGRATION_1_2, HeziDatabase.MIGRATION_2_3, HeziDatabase.MIGRATION_3_4)
             .build()
 
         try {
@@ -34,6 +34,14 @@ class HeziDatabaseMigrationTest {
             assertNotNull(progress)
             assertEquals(45_000L, progress?.positionMs)
             assertEquals("Legacy site", site?.name)
+            // Pre-existing manually imported sites remain outside any subscription.
+            assertEquals(null, site?.subscriptionId)
+            database.query("SELECT name FROM sqlite_master WHERE type='table' AND name='config_subscriptions'").use {
+                assertEquals(true, it.moveToFirst())
+            }
+            database.query("SELECT name FROM sqlite_master WHERE type='table' AND name='config_snapshots'").use {
+                assertEquals(true, it.moveToFirst())
+            }
             // IPTV sources were introduced in v2, so a v1 database has no playlist rows to preserve.
             // Verify the migrated table accepts data and that the v3 EPG columns are writable.
             database.iptvSourceDao().upsert(
