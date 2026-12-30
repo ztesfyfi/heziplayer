@@ -38,7 +38,8 @@ class TvBoxJsonConfigParser {
                     api = api,
                     type = type,
                     searchable = site.optBoolean("searchable", true),
-                    quickSearch = site.optBoolean("quickSearch", true)
+                    quickSearch = site.optBoolean("quickSearch", true),
+                    enabled = site.optBoolean("enabled", true)
                 )
             }
         }
