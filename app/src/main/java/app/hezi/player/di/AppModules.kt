@@ -43,5 +43,5 @@ val appModule = module {
     viewModel { DetailViewModel(get(), get(), get()) }
     viewModel { SearchViewModel(get(), get()) }
     viewModel { LibraryViewModel(get(), get()) }
-    viewModel { SettingsViewModel(get()) }
+    viewModel { SettingsViewModel(get(), get()) }
 }
