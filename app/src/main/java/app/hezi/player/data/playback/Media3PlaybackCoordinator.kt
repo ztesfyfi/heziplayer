@@ -148,6 +148,22 @@ class Media3PlaybackCoordinator(
         mutableState.value = mutableState.value.copy(playbackSpeed = safeSpeed)
     }
 
+    override fun setPreferredQuality(quality: String) {
+        val current = player ?: return
+        val maxSize = when (quality.uppercase()) {
+            "2160P", "4K" -> 3840 to 2160
+            "1080P" -> 1920 to 1080
+            "720P" -> 1280 to 720
+            "480P" -> 854 to 480
+            "360P" -> 640 to 360
+            else -> Int.MAX_VALUE to Int.MAX_VALUE
+        }
+        current.trackSelectionParameters = current.trackSelectionParameters.buildUpon()
+            .setMaxVideoSize(maxSize.first, maxSize.second)
+            .build()
+        publishState()
+    }
+
     override fun setSubtitlesEnabled(enabled: Boolean) {
         val current = player ?: return
         current.trackSelectionParameters = current.trackSelectionParameters.buildUpon()
