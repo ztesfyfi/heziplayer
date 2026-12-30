@@ -29,6 +29,10 @@ class NetworkAddressPolicyTest {
     fun userConfiguredAllowsPrivateLanButStillRejectsLoopbackAndReserved() {
         assertTrue(NetworkAddressPolicy.isAllowed(ip("192.168.1.10"), NetworkAccessPolicy.USER_CONFIGURED))
         assertTrue(NetworkAddressPolicy.isAllowed(ip("10.0.0.5"), NetworkAccessPolicy.USER_CONFIGURED))
+        // Common Docker bridge and user-defined bridge ranges must remain reachable.
+        assertTrue(NetworkAddressPolicy.isAllowed(ip("172.17.0.2"), NetworkAccessPolicy.USER_CONFIGURED))
+        assertTrue(NetworkAddressPolicy.isAllowed(ip("172.30.4.8"), NetworkAccessPolicy.USER_CONFIGURED))
+        assertTrue(NetworkAddressPolicy.isAllowed(ip("169.254.10.20"), NetworkAccessPolicy.USER_CONFIGURED))
         assertFalse(NetworkAddressPolicy.isAllowed(ip("127.0.0.1"), NetworkAccessPolicy.USER_CONFIGURED))
         assertFalse(NetworkAddressPolicy.isAllowed(ip("224.0.0.1"), NetworkAccessPolicy.USER_CONFIGURED))
         assertFalse(NetworkAddressPolicy.isAllowed(ip("100.64.0.1"), NetworkAccessPolicy.USER_CONFIGURED))
@@ -45,6 +49,7 @@ class NetworkAddressPolicyTest {
     @Test
     fun userConfiguredAllowsIpv6UniqueLocalButNotLoopbackOrMulticast() {
         assertTrue(NetworkAddressPolicy.isAllowed(ip("fd12:3456::1"), NetworkAccessPolicy.USER_CONFIGURED))
+        assertTrue(NetworkAddressPolicy.isAllowed(ip("fe80::1234"), NetworkAccessPolicy.USER_CONFIGURED))
         assertFalse(NetworkAddressPolicy.isAllowed(ip("::1"), NetworkAccessPolicy.USER_CONFIGURED))
         assertFalse(NetworkAddressPolicy.isAllowed(ip("ff02::1"), NetworkAccessPolicy.USER_CONFIGURED))
     }
