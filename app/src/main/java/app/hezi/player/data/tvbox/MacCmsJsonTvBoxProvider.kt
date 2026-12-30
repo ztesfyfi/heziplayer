@@ -6,6 +6,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.net.URI
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -78,6 +79,13 @@ class MacCmsJsonTvBoxProvider(
     }
 
     private suspend fun request(parameters: Map<String, String>): JSONObject = withContext(Dispatchers.IO) {
+        val baseUri = runCatching { URI(config.api) }.getOrNull()
+        require(
+            baseUri != null &&
+                (baseUri.scheme.equals("http", true) || baseUri.scheme.equals("https", true)) &&
+                !baseUri.host.isNullOrBlank() &&
+                baseUri.rawUserInfo.isNullOrBlank()
+        ) { "站点 API 必须是有效的 HTTP(S) 地址，且不能包含账号密码" }
         val builder = Uri.parse(config.api).buildUpon()
         parameters.forEach { (key, value) -> builder.appendQueryParameter(key, value) }
         val connection = (URL(builder.build().toString()).openConnection() as HttpURLConnection).apply {
@@ -86,13 +94,22 @@ class MacCmsJsonTvBoxProvider(
             readTimeout = readTimeoutMs
             setRequestProperty("Accept", "application/json")
             setRequestProperty("User-Agent", "HeziPlayer/0.1")
-            instanceFollowRedirects = true
+            // Do not follow redirects to unrelated hosts or local network endpoints.
+            instanceFollowRedirects = false
         }
         try {
             val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            if (status !in 200..299) throw TvBoxNetworkException("站点请求失败（HTTP $status）")
+            if (status in 300..399) {
+                throw TvBoxNetworkException("站点返回重定向（HTTP $status），为保护网络安全已拒绝跟随")
+            }
+            if (status !in 200..299) {
+                throw TvBoxNetworkException("站点请求失败（HTTP $status）")
+            }
+            val declaredLength = connection.getHeaderFieldLong("Content-Length", -1L)
+            if (declaredLength > MAX_RESPONSE_BYTES) {
+                throw TvBoxNetworkException("站点响应超过 8 MiB，已拒绝读取")
+            }
+            val body = connection.inputStream.use { readUtf8Limited(it, MAX_RESPONSE_BYTES) }
             runCatching { JSONObject(body) }
                 .getOrElse { throw TvBoxParseException("站点返回内容不是有效 JSON", it) }
         } catch (error: TvBoxNetworkException) {
@@ -138,6 +155,10 @@ class MacCmsJsonTvBoxProvider(
             }
             if (episodes.isEmpty()) null else TvBoxPlaySource(flag.ifBlank { "线路 ${index + 1}" }, episodes)
         }
+    }
+
+    private companion object {
+        const val MAX_RESPONSE_BYTES = 8 * 1024 * 1024
     }
 }
 
