@@ -405,23 +405,3 @@ private fun FilterPill(label: String) {
     }
 }
 
-@Composable
-private fun EmptyState(
-    title: String,
-    message: String,
-    action: String? = null,
-    onAction: (() -> Unit)? = null
-) {
-    Column(
-        Modifier.fillMaxWidth().background(SurfaceBg, RoundedCornerShape(18.dp)).padding(22.dp),
-        horizontalAlignment = Alignment.Start
-    ) {
-        Text(title, color = TextMain, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(8.dp))
-        Text(message, color = TextMuted, fontSize = 12.sp, lineHeight = 19.sp)
-        if (action != null && onAction != null) {
-            Spacer(Modifier.height(16.dp))
-            Text(action, color = Accent, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onAction).focusable())
-        }
-    }
-}
