@@ -36,6 +36,8 @@ import app.hezi.player.ui.detail.DetailScreen
 import app.hezi.player.ui.home.BrowseScreen
 import app.hezi.player.ui.home.HomeScreen
 import app.hezi.player.ui.library.LibraryScreen
+import app.hezi.player.ui.player.PlayerScreen
+import app.hezi.player.ui.player.PlaybackSession
 import app.hezi.player.ui.navigation.BottomNavigation
 import app.hezi.player.ui.navigation.Destination
 import app.hezi.player.ui.navigation.NavigationRail
@@ -77,6 +79,7 @@ private fun HeziPlayerApp(activity: ComponentActivity) {
 
     var destinationName by rememberSaveable { mutableStateOf(Destination.HOME.name) }
     var selectedItemId by rememberSaveable { mutableStateOf<String?>(null) }
+    var playbackSession by remember { mutableStateOf<PlaybackSession?>(null) }
     var searchText by rememberSaveable { mutableStateOf("") }
     val destination = Destination.valueOf(destinationName)
     val errorReporter: AppErrorReporter = koinInject()
@@ -88,12 +91,15 @@ private fun HeziPlayerApp(activity: ComponentActivity) {
         }
     }
 
-    BackHandler(enabled = selectedItemId != null) {
-        selectedItemId = null
+    BackHandler(enabled = selectedItemId != null || playbackSession != null) {
+        if (playbackSession != null) playbackSession = null else selectedItemId = null
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = AppBg) {
         Box(Modifier.fillMaxSize()) {
+            if (playbackSession != null) {
+                PlayerScreen(playbackSession!!) { playbackSession = null }
+            } else {
             if (useRail) {
                 Row(Modifier.fillMaxSize()) {
                     NavigationRail(
@@ -112,7 +118,17 @@ private fun HeziPlayerApp(activity: ComponentActivity) {
                             DetailScreen(
                                 selectedItemId!!,
                                 twoPane = isExpanded || isTelevision,
-                                onBack = { selectedItemId = null }
+                                onBack = { selectedItemId = null },
+                                onPlay = { playbackUrl, media, episode ->
+                                    playbackSession = PlaybackSession(
+                                        mediaStableId = media.id,
+                                        title = media.title,
+                                        posterUrl = media.posterUrl,
+                                        episodeId = episode.id,
+                                        episodeTitle = episode.title,
+                                        playbackUrl = playbackUrl
+                                    )
+                                }
                             )
                         } else {
                             DestinationScreen(
@@ -135,7 +151,17 @@ private fun HeziPlayerApp(activity: ComponentActivity) {
                             DetailScreen(
                                 selectedItemId!!,
                                 twoPane = false,
-                                onBack = { selectedItemId = null }
+                                onBack = { selectedItemId = null },
+                onPlay = { playbackUrl, media, episode ->
+                                    playbackSession = PlaybackSession(
+                                        mediaStableId = media.id,
+                                        title = media.title,
+                                        posterUrl = media.posterUrl,
+                                        episodeId = episode.id,
+                                        episodeTitle = episode.title,
+                                        playbackUrl = playbackUrl
+                                    )
+                                }
                             )
                         } else {
                             DestinationScreen(
@@ -156,6 +182,7 @@ private fun HeziPlayerApp(activity: ComponentActivity) {
                 hostState = snackbarHostState,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
             )
+            }
         }
     }
 }
