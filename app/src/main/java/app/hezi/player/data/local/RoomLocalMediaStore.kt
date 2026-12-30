@@ -90,9 +90,9 @@ private fun WatchProgress.toEntity() = WatchProgressEntity(
 )
 
 private fun TvBoxSiteEntity.toDomain() = SavedTvBoxSite(
-    id, name, baseUrl, apiType, enabled, sortOrder, optionsJson, updatedAtEpochMs
+    id, name, baseUrl, apiType, enabled, sortOrder, optionsJson, updatedAtEpochMs, subscriptionId
 )
 
 private fun SavedTvBoxSite.toEntity() = TvBoxSiteEntity(
-    id, name, baseUrl, apiType, enabled, sortOrder, optionsJson, updatedAtEpochMs
+    id, name, baseUrl, apiType, enabled, sortOrder, subscriptionId, optionsJson, updatedAtEpochMs
 )

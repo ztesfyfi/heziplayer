@@ -36,7 +36,7 @@ val appModule = module {
             androidContext(),
             HeziDatabase::class.java,
             "hezi-player.db"
-        ).addMigrations(HeziDatabase.MIGRATION_1_2, HeziDatabase.MIGRATION_2_3).build()
+        ).addMigrations(HeziDatabase.MIGRATION_1_2, HeziDatabase.MIGRATION_2_3, HeziDatabase.MIGRATION_3_4).build()
     }
     single<LocalMediaStore> { RoomLocalMediaStore(get()) }
     single<PlayerPreferencesRepository> {
