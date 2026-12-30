@@ -28,6 +28,7 @@ class NetworkClient(
     suspend fun getText(
         address: String,
         maxBytes: Int,
+        readTimeoutMs: Int? = null,
         accept: String = "*/*",
         userAgent: String = "HeziPlayer/0.1"
     ): String = withContext(Dispatchers.IO) {
@@ -47,7 +48,10 @@ class NetworkClient(
             .header("User-Agent", userAgent)
             .build()
 
-        client.newCall(request).execute().use { response ->
+        val requestClient = readTimeoutMs?.let { timeout ->
+            client.newBuilder().readTimeout(timeout.toLong(), TimeUnit.MILLISECONDS).build()
+        } ?: client
+        requestClient.newCall(request).execute().use { response ->
             val status = response.code
             if (status in 300..399) {
                 throw IOException("服务器返回重定向（HTTP $status），已拒绝跟随")
