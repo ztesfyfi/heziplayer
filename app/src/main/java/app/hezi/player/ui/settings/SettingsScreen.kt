@@ -394,3 +394,12 @@ private fun SettingsCard(title: String, description: String) {
 }
 
 
+
+private fun safeSubscriptionLabel(address: String): String {
+    val uri = runCatching { URI(address) }.getOrNull()
+    return if (uri?.host.isNullOrBlank()) {
+        "MediaHub · Token 已隐藏"
+    } else {
+        "${uri?.scheme}://${uri?.host} · Token 已隐藏"
+    }
+}
