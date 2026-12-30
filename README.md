@@ -34,13 +34,15 @@ IPTV is a separate capability and will support user-provided M3U/M3U8, TXT, and 
 - Visible focus border and focus scaling for navigation and showcase cards.
 - Home, Movies, Series, Search, Library, and Settings destinations.
 - Shared media domain models and repository contract.
-- FakeMediaRepository sample implementation and shared Loading / Empty / Error / Content state contract.
+- Shared Loading / Empty / Error / Content state contract.
+- Room persistence for favorites, watch progress and TVBox site configurations; DataStore playback preferences.
+- Koin dependency injection and user-managed TVBox JSON configuration import/export.
 - TVBox provider contract for future parser integration.
 - Normalized IPTV channel/group/EPG models and source contract.
 - Unified playback request contract for native streams and WebView pages.
 - GitHub Actions debug APK build workflow.
 
-The adaptive layout, Room/DataStore persistence infrastructure, dependency injection, and first TVBox JSON API data adapter are in place. The main screens are not yet wired to the real repository or local store. TVBox JS/Spider/custom parser compatibility, Media3/WebView playback, IPTV parsing, and the user-facing source-management flow remain incomplete. Physical phone/tablet/Android TV validation remains outstanding. See [Data Layer Status](docs/DATA_LAYER.md). Placeholder cards are UI scaffolding, not bundled content.
+The Home, Search, Detail, Library and Settings screens are connected to the real TVBox repository, Room store and DataStore preferences. Navigation components and theme color tokens have begun moving out of MainActivity. The first provider supports type=1 MacCMS-style JSON APIs and direct HTTP(S) play URLs only. TVBox JS/Spider/custom parser compatibility, Media3/WebView playback, IPTV parsing, poster loading, full Navigation Compose back stack and physical-device validation remain incomplete. Physical phone/tablet/Android TV validation remains outstanding. See [Data Layer Status](docs/DATA_LAYER.md). Placeholder cards are UI scaffolding, not bundled content.
 
 ## Architecture
 
@@ -56,10 +58,10 @@ See [Product Architecture](docs/PRODUCT_ARCHITECTURE.md).
 
 ## Build
 
-The GitHub Actions workflow builds a debug APK with JDK 17 and Gradle 8.13.
+The GitHub Actions workflow validates the Gradle Wrapper, runs JVM unit tests and builds a debug APK with JDK 17 and Gradle 8.13.
 
 ```bash
-gradle :app:assembleDebug
+./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
 APK output: `app/build/outputs/apk/debug/app-debug.apk`
@@ -79,7 +81,7 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`
 - [x] Implement JSON config parser and repository APIs for JSON text and remote HTTP(S) URL import.
 - [x] Persist supported site definitions and enable/disable state in Room; export supported site definitions as JSON.
 - [x] Add a type=1 MacCMS-style JSON API provider for categories, category content, search, detail, sources, and episodes.
-- [ ] Connect file picker, URL import, site management, backup/restore, and refresh UI.
+- [x] Connect file picker, URL import, site management, backup/export UI.
 - [ ] Validate one real user-provided site end-to-end and expand parser compatibility only where required.
 - Keep provider-specific parsing and fields inside `data/tvbox`.
 
@@ -93,9 +95,9 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`
 - Implement Media3 direct-stream playback, retry, and alternate-line fallback.
 - Persist resume position, favorites, and history using stable source/provider + content identity.
 
-### P1 — Library and IPTV live TV
-- Finish continue-watching, favorites, and history.
-- Add IPTV independently after the VOD flow is stable: M3U/M3U8 and TXT first, then Xtream Codes and XMLTV EPG.
+### P1 — Native playback, then IPTV live TV
+- Implement Media3 playback and persist progress/history end-to-end.
+- Add IPTV as a first-level destination after the VOD playback flow is stable: M3U/M3U8 and TXT first, then Xtream Codes and XMLTV EPG.
 
 ### P2 — Advanced capabilities
 - Local files, SMB/WebDAV, picture-in-picture, external player handoff.
