@@ -1,10 +1,13 @@
 package app.hezi.player
 
 import android.content.res.Configuration
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,6 +28,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
@@ -45,10 +50,12 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.hezi.player.data.tvbox.TvBoxConfigRepository
 import app.hezi.player.domain.model.MediaItem
 import app.hezi.player.domain.model.MediaDetail
 import app.hezi.player.domain.repository.MediaSection
@@ -58,6 +65,11 @@ import app.hezi.player.ui.search.SearchViewModel
 import app.hezi.player.ui.library.LibraryViewModel
 import app.hezi.player.ui.state.MediaScreenState
 import org.koin.androidx.compose.koinViewModel
+import org.koin.androidx.compose.koinInject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
 
 private val AppBg = Color(0xFF090B10)
 private val SurfaceBg = Color(0xFF151923)
@@ -451,8 +463,90 @@ private fun LibraryScreen(onOpenDetail: (String) -> Unit) {
 
 @Composable
 private fun SettingsScreen() {
+    val context = LocalContext.current
+    val repository: TvBoxConfigRepository = koinInject()
+    val sites by repository.observeSites().collectAsStateWithLifecycle(initialValue = emptyList())
+    val scope = rememberCoroutineScope()
+    var configUrl by rememberSaveable { mutableStateOf("") }
+    var status by rememberSaveable { mutableStateOf("") }
+
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                runCatching {
+                    val json = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                            ?: throw IOException("无法读取所选配置文件")
+                    }
+                    repository.importJson(json)
+                }.onSuccess { result ->
+                    status = "导入成功：${result.imported.size} 个站点；跳过 ${result.rejected.size} 个不支持或无效站点。"
+                }.onFailure { error ->
+                    status = error.message ?: "配置导入失败"
+                }
+            }
+        }
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SettingsCard("影视数据源", "TVBox 配置导入、站点启停、站点优先级与源检测")
+        Text("TVBox 数据源管理", color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        OutlinedTextField(
+            value = configUrl,
+            onValueChange = { configUrl = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("配置 URL") },
+            placeholder = { Text("https://example.com/tvbox.json") }
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(
+                onClick = {
+                    scope.launch {
+                        runCatching { repository.importFromUrl(configUrl.trim()) }
+                            .onSuccess { result ->
+                                status = "导入成功：${result.imported.size} 个站点；跳过 ${result.rejected.size} 个不支持或无效站点。"
+                            }
+                            .onFailure { error -> status = error.message ?: "远程配置导入失败" }
+                    }
+                },
+                enabled = configUrl.isNotBlank()
+            ) { Text("从 URL 导入") }
+            Button(onClick = { filePicker.launch(arrayOf("application/json", "text/plain", "*/*")) }) {
+                Text("导入文件")
+            }
+        }
+        if (status.isNotBlank()) {
+            Text(status, color = Accent, fontSize = 12.sp)
+        }
+        Text("已保存站点（${sites.size}）", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        if (sites.isEmpty()) {
+            Text("尚未导入站点。当前支持 type=1 的 MacCMS 风格 JSON API。", color = TextMuted, fontSize = 12.sp)
+        } else {
+            sites.forEach { site ->
+                Row(
+                    Modifier.fillMaxWidth().background(SurfaceBg, RoundedCornerShape(12.dp)).padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(site.name, color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(site.baseUrl, color = TextMuted, fontSize = 10.sp, maxLines = 2)
+                    }
+                    Checkbox(
+                        checked = site.enabled,
+                        onCheckedChange = { enabled ->
+                            scope.launch { repository.setEnabled(site.id, enabled) }
+                        }
+                    )
+                    Text(
+                        "删除",
+                        color = TextMuted,
+                        fontSize = 11.sp,
+                        modifier = Modifier.clickable { scope.launch { repository.remove(site.id) } }.padding(6.dp)
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
         SettingsCard("播放设置", "默认播放内核、解码方式、画面比例、字幕与音轨")
         SettingsCard("界面与操作", "主题、海报密度、TV 遥控器按键与手机手势")
         SettingsCard("数据管理", "收藏、历史记录、配置备份与恢复")
