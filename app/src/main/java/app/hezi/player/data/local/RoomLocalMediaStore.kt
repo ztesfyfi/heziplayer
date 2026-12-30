@@ -94,5 +94,5 @@ private fun TvBoxSiteEntity.toDomain() = SavedTvBoxSite(
 )
 
 private fun SavedTvBoxSite.toEntity() = TvBoxSiteEntity(
-    id, name, baseUrl, apiType, enabled, sortOrder, optionsJson, updatedAtEpochMs, subscriptionId
+    id, name, baseUrl, apiType, enabled, sortOrder, subscriptionId, optionsJson, updatedAtEpochMs
 )
