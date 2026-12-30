@@ -1,12 +1,9 @@
 package app.hezi.player.data.tvbox
 
-import android.net.Uri
-import app.hezi.player.data.network.NetworkClient
 import app.hezi.player.domain.local.LocalMediaStore
 import app.hezi.player.domain.local.SavedTvBoxSite
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
@@ -57,8 +54,37 @@ class TvBoxConfigRepository(
                 !uri.host.isNullOrBlank() &&
                 uri.rawUserInfo.isNullOrBlank()
         ) { "配置地址必须是有效的 HTTP(S) URL，且不能包含账号密码" }
-        val json = networkClient.getText(
-            address,
-            maxBytes = MAX_CONFIG_BYTES,
-            accept = "application/json"
-        )
+        val json = networkClient.getText(address, maxBytes = MAX_CONFIG_BYTES, accept = "application/json")
+        return importJson(json)
+    }
+
+    suspend fun exportJson(): String {
+        val sites = localStore.observeTvBoxSites().first()
+        val array = JSONArray()
+        sites.forEach { site ->
+            val options = runCatching { JSONObject(site.optionsJson) }.getOrDefault(JSONObject())
+            val rawType = options.optInt("rawType", if (site.apiType == "MACCMS_JSON") 1 else 0)
+            val row = JSONObject()
+                .put("key", site.id)
+                .put("name", site.name)
+                .put("api", site.baseUrl)
+                .put("type", rawType)
+                .put("searchable", options.optBoolean("searchable", true))
+                .put("quickSearch", options.optBoolean("quickSearch", true))
+                .put("enabled", site.enabled)
+            options.optString("ext").takeIf(String::isNotBlank)?.let { row.put("ext", it) }
+            options.optString("jar").takeIf(String::isNotBlank)?.let { row.put("jar", it) }
+            array.put(row)
+        }
+        return JSONObject().put("sites", array).toString(2)
+    }
+
+    suspend fun setEnabled(siteId: String, enabled: Boolean) =
+        localStore.setTvBoxSiteEnabled(siteId, enabled)
+
+    suspend fun remove(siteId: String) = localStore.removeTvBoxSite(siteId)
+
+    private companion object {
+        const val MAX_CONFIG_BYTES = 8 * 1024 * 1024
+    }
+}
