@@ -76,9 +76,11 @@ import app.hezi.player.ui.components.EmptyState
 import app.hezi.player.ui.detail.DetailViewModel
 import app.hezi.player.ui.detail.DetailScreen
 import app.hezi.player.ui.search.SearchViewModel
+import app.hezi.player.ui.search.SearchScreen
 import app.hezi.player.ui.settings.SettingsViewModel
 import app.hezi.player.ui.settings.SettingsScreen
 import app.hezi.player.ui.library.LibraryViewModel
+import app.hezi.player.ui.library.LibraryScreen
 import app.hezi.player.ui.state.MediaScreenState
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
