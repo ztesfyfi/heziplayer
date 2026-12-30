@@ -1,63 +1,100 @@
 # Data layer implementation status
 
-This document distinguishes implemented data infrastructure from planned product flows. A repository contract or parser is not considered a complete user-facing feature until it is connected to UI and validated with a real source.
+Last reviewed against the `main` source tree: 2026-12-30.
+
+This document separates code that exists from complete user-facing workflows and device validation. A parser, repository, or screen is not considered production-ready solely because its source file exists.
 
 ## Local persistence
 
 Room database: `hezi-player.db`, schema version 1.
 
-| Table | Purpose | Key |
-|---|---|---|
-| `favorites` | Saved media and source identity | `stableId` |
-| `watch_progress` | Resume position and watch history | `stableId` |
-| `tvbox_sites` | Imported TVBox site definitions and enable/order state | `id` |
+| Table | Purpose |
+|---|---|
+| `favorites` | Saved media and source identity |
+| `watch_progress` | Resume position and watch history |
+| `tvbox_sites` | Imported TVBox site definitions and enable/order state |
+| `iptv_sources` | IPTV source definitions and source metadata |
 
-Domain-facing access is through `LocalMediaStore`; UI/domain code does not depend on Room entities or DAOs. Room schema export is configured at `app/schemas`. The export directory is tracked, but the generated version-1 JSON baseline still needs to be produced by KSP and committed. Destructive migration fallback is intentionally not enabled; see [Room migration policy](ROOM_MIGRATIONS.md).
+Domain-facing access is through `LocalMediaStore`; UI/domain code does not depend on Room entities or DAOs. Room schema export is configured at `app/schemas`. The generated version-1 JSON baseline still needs to be produced by KSP and committed. Destructive migration fallback is not enabled; see [Room migration policy](ROOM_MIGRATIONS.md).
 
-DataStore preferences are separate from the database and include default playback engine, playback speed, preferred quality, subtitle enabled/scale, resume behavior, and autoplay-next behavior.
+DataStore preferences are implemented through `PlayerPreferencesRepository` and include default playback engine, playback speed, preferred quality, subtitle enabled/scale, resume behavior, autoplay-next behavior, and WebView player URL template.
 
-## Dependency injection
+## Dependency injection and error reporting
 
-Koin starts from `HeziPlayerApplication`. The application module provides:
+Koin starts from `HeziPlayerApplication`. Production DI provides Room/`LocalMediaStore`, DataStore preferences, `AppErrorReporter`, TVBox config/provider components, IPTV source components, the shared `NetworkClient`, and the production TVBox-backed media repository. `FakeMediaRepository` remains in the source tree for previews/development; it is not the production `MediaRepository` binding.
 
-- Room database and `LocalMediaStore`
-- DataStore-backed `PlayerPreferencesRepository`
-- `AppErrorReporter`
-- TVBox config parser and config repository
-- TVBox provider factory and production `MediaRepository`
+`AppErrorReporter` exposes NETWORK, SOURCE_CONFIG, PARSING, STORAGE, PLAYBACK, and UNKNOWN categories. The app shell collects its event stream and displays messages through a Material 3 Snackbar host. Several TVBox, IPTV, storage, and preference paths report classified errors. Coverage is not yet proven complete across every screen and operation. Coroutine cancellation must be rethrown rather than reported as an ordinary application failure.
 
-The fake repository remains available for previews and UI development; production DI binds the TVBox-backed repository.
-
-## TVBox JSON API support
+## TVBox source support
 
 Implemented in `data/tvbox`:
 
-- Parse a TVBox JSON object containing a `sites` array.
-- Validate site name, HTTP(S) API URL, and provider type before saving.
-- Import from JSON text or a remote HTTP(S) configuration URL.
-- Export stored supported sites as a JSON configuration backup.
-- Enable/disable and remove saved sites.
-- Create providers for enabled `type=1` MacCMS-style JSON API sites.
-- Load categories, category content pages, search results, VOD detail, play sources, and episodes.
-- Aggregate search across enabled providers and isolate per-site failures.
-- Normalize results to provider-neutral domain models; deduplicate search results by normalized title and year.
+- Parse TVBox JSON configuration containing a `sites` array.
+- Validate site name, HTTP(S) API URL, and provider type.
+- Import JSON configuration from text or a remote HTTP(S) URL; persist, enable/disable, remove, and export saved sites.
+- Recognize and preserve metadata for MacCMS JSON, JavaScript, Spider/JAR, and unsupported site types.
+- Create executable providers only for enabled type=1 MacCMS-style JSON API sites.
+- Load categories, category pages, search results, VOD details, play sources, and episodes for supported JSON providers.
+- Aggregate search across enabled providers, isolate individual site failures, normalize results to provider-neutral models, and deduplicate by normalized title/year.
+- Harden TVBox HTTP response handling and use the shared OkHttp-based `NetworkClient`.
 
-### Current compatibility boundary
+### TVBox compatibility boundary
 
-This is a first JSON API adapter, not full TVBox compatibility. It does not yet execute TVBox JS, Spider JAR, custom scripts, or arbitrary site-specific parsers. A play ID is accepted only when it is already an HTTP(S) media URL. Non-direct parse identifiers return an explicit unsupported-parser error; the app must not treat those identifiers as playable URLs.
+This is not full TVBox compatibility. JavaScript and Spider/JAR metadata recognition does not mean those runtimes execute. No remote JS or JAR execution is enabled. A play ID is accepted only when it is already a direct HTTP(S) media URL; non-direct parser identifiers return an explicit unsupported-parser error. The Settings screen connects source import, URL input, enable/disable/delete, and JSON export/share. Automatic scheduled source refresh and a dedicated restore workflow remain future work.
 
-The Settings screen now connects the file picker, URL input, site enable/disable/delete, and JSON export/share flow. Automatic refresh scheduling and a dedicated restore workflow remain future work.
+## IPTV and EPG
 
-## Error reporting
+Implemented components include:
 
-`AppErrorReporter` exposes a buffered event stream with NETWORK, SOURCE_CONFIG, PARSING, STORAGE, PLAYBACK, and UNKNOWN categories. TVBox network and JSON parsing failures are classified and reported. The app shell collects the event stream and displays messages through a global Material 3 Snackbar host. Library observation/removal and playback-preference persistence failures are classified as STORAGE errors; coroutine cancellation is rethrown rather than converted into an application error.
+- M3U/M3U8 and TXT playlist parsing.
+- Xtream Codes source integration in the IPTV repository.
+- Room-backed IPTV source persistence and source management.
+- XMLTV EPG parsing and programme persistence/mapping.
+- A first-level IPTV destination and live-channel UI.
+- IPTV selection/playback failure handling and source-deletion race protection.
+- Import size limits and off-main-thread/network handling improvements.
 
-## Not implemented yet
+The following remain incomplete or require broader validation:
 
-- Movies/Series browse destinations are still scaffolding; Home, Search and Detail use the TVBox-backed repository.
-- Library uses Room favorites and continue-watching data.
-- Settings connects playback preference controls to DataStore; DataStore read I/O failures fall back to defaults, while write failures are reported.
-- Media3 engine, dedicated WebView playback surface, and playback coordinator implementation are pending.
-- IPTV playlist parsing, Xtream Codes, XMLTV EPG, and live channel UI are pending.
-- Poster image loading/caching is not implemented; cards still use text/placeholder artwork.
-- No real-source end-to-end or physical-device validation is claimed by this data-layer milestone.
+- Scheduled/automatic playlist and EPG refresh with retry/backoff and clear last-refresh status.
+- Robust automatic EPG channel matching across inconsistent IDs, with manual correction.
+- Full Xtream EPG retrieval and mapping across real provider variations.
+- Large playlist performance and malformed-feed regression coverage.
+- Real-source end-to-end playback and long-running channel stability tests.
+
+## Playback
+
+Implemented components in the current source tree:
+
+- Media3-backed playback coordinator for direct media playback.
+- Dedicated WebView playback screen for explicitly configured web player pages.
+- Playback preference persistence through DataStore.
+- Shared playback/domain request types so source-specific payloads need not leak into the player.
+- Native player resource-release handling when leaving the player screen.
+
+Do not interpret these components as complete playback parity. Further work remains for bounded retry/fallback behavior, network interruption recovery, process recreation, source/episode switching edge cases, subtitle/audio-track device coverage, and real stream compatibility testing. WebView is best-effort and is not a DRM or paywall bypass.
+
+## UI and navigation
+
+Navigation Compose is integrated with top-level destinations and detail/player routes. Adaptive layout policy exists for compact/medium/expanded windows and TV mode. IPTV has a dedicated first-level destination.
+
+Movies/Series browsing remains partly scaffolded; not every destination is backed by a complete real-data workflow. TV D-pad focus behavior, focus restoration, Back-stack behavior on physical remotes, tablet two-pane detail, resizable/multi-window transitions, and phone/tablet/TV layout behavior still need device-level validation.
+
+## Images
+
+Coil integration and real poster loading are not yet confirmed in the current source tree. Poster/backdrop cards still require a complete image-loading, caching, placeholder, and failure-state implementation.
+
+## Tests and validation
+
+The current test tree includes unit tests for TVBox JSON response/config parsing, search deduplication, category classification, IPTV playlist parsing, Xtream/EPG repository behavior, XMLTV parsing, Room favorites, media IDs, WebView URL templates, and adaptive layout policy.
+
+Remaining gaps include:
+
+- Room migration/schema export verification and broader DAO/repository tests.
+- DataStore persistence and error-path tests.
+- End-to-end source import → browse → detail → play workflows.
+- More TVBox site response fixtures and malformed/oversized input cases.
+- IPTV refresh, EPG matching, and real-stream regression suites.
+- Automated UI/navigation tests and physical phone, tablet, and Android TV/remote validation.
+
+No real-source end-to-end or physical-device validation is claimed by this document.
