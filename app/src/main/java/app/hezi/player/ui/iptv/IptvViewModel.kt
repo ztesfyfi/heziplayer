@@ -8,6 +8,7 @@ import app.hezi.player.data.iptv.IptvSourceSummary
 import app.hezi.player.domain.error.AppErrorCategory
 import app.hezi.player.domain.error.AppErrorReporter
 import app.hezi.player.domain.model.IptvGroup
+import app.hezi.player.data.iptv.EpgGuide
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,6 +26,8 @@ class IptvViewModel(
     )
     private val mutableGroups = MutableStateFlow<List<IptvGroup>>(emptyList())
     val groups: StateFlow<List<IptvGroup>> = mutableGroups.asStateFlow()
+    private val mutableEpgGuide = MutableStateFlow(EpgGuide(emptyMap(), emptyMap()))
+    val epgGuide: StateFlow<EpgGuide> = mutableEpgGuide.asStateFlow()
     private val mutableSelectedSourceId = MutableStateFlow<String?>(null)
     val selectedSourceId: StateFlow<String?> = mutableSelectedSourceId.asStateFlow()
     private val mutableStatus = MutableStateFlow("")
@@ -64,19 +67,50 @@ class IptvViewModel(
 
     fun selectSource(id: String) {
         mutableSelectedSourceId.value = id
+        mutableGroups.value = emptyList()
+        mutableEpgGuide.value = EpgGuide(emptyMap(), emptyMap())
         viewModelScope.launch {
             try {
                 mutableGroups.value = repository.loadGroups(id)
+                mutableEpgGuide.value = repository.loadEpg(id)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
                 mutableGroups.value = emptyList()
+                mutableEpgGuide.value = EpgGuide(emptyMap(), emptyMap())
                 mutableStatus.value = error.message ?: "读取 IPTV 频道失败"
                 errorReporter.report(AppErrorCategory.STORAGE, "读取 IPTV 数据源失败", error)
             }
         }
     }
 
+    fun importFromXtreamCodes(name: String, server: String, username: String, password: String) {
+        viewModelScope.launch {
+            try {
+                val imported = repository.importFromXtreamCodes(name, server, username, password)
+                mutableStatus.value = "Xtream Codes 导入成功：" + imported.channelCount + " 个频道"
+                selectSource(imported.id)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                mutableStatus.value = error.message ?: "Xtream Codes 导入失败"
+                errorReporter.report(AppErrorCategory.NETWORK, "Xtream Codes 导入失败", error)
+            }
+        }
+    }
+    fun importEpgFromUrl(sourceId: String, address: String) {
+        viewModelScope.launch {
+            try {
+                mutableEpgGuide.value = repository.importEpgFromHttpsUrl(sourceId, address)
+                mutableStatus.value = "EPG 节目单导入成功"
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                mutableStatus.value = error.message ?: "EPG 导入失败"
+                errorReporter.report(AppErrorCategory.NETWORK, "XMLTV 节目单导入失败", error)
+            }
+        }
+    }
     fun setEnabled(id: String, enabled: Boolean) {
         viewModelScope.launch {
             try {
@@ -84,6 +118,7 @@ class IptvViewModel(
                 if (!enabled && mutableSelectedSourceId.value == id) {
                     mutableSelectedSourceId.value = null
                     mutableGroups.value = emptyList()
+                    mutableEpgGuide.value = EpgGuide(emptyMap(), emptyMap())
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -105,6 +140,7 @@ class IptvViewModel(
                 if (mutableSelectedSourceId.value == id) {
                     mutableSelectedSourceId.value = null
                     mutableGroups.value = emptyList()
+                    mutableEpgGuide.value = EpgGuide(emptyMap(), emptyMap())
                 }
                 mutableStatus.value = "已删除 IPTV 数据源"
             } catch (error: CancellationException) {
