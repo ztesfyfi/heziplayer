@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.focus.focusGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,7 +49,7 @@ internal enum class Destination(val label: String, val symbol: String) {
 @Composable
 internal fun NavigationRail(selected: Destination, onSelect: (Destination) -> Unit) {
     Column(
-        Modifier.width(218.dp).fillMaxSize().background(SurfaceBg).padding(horizontal = 17.dp, vertical = 28.dp)
+        Modifier.width(218.dp).fillMaxSize().background(SurfaceBg).padding(horizontal = 17.dp, vertical = 28.dp).focusGroup()
     ) {
         Text("HEZI", color = Accent, fontSize = 26.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
         Text("PLAYER", color = TextMuted, fontSize = 10.sp, letterSpacing = 4.sp)
@@ -66,7 +67,7 @@ internal fun NavigationRail(selected: Destination, onSelect: (Destination) -> Un
 @Composable
 internal fun BottomNavigation(selected: Destination, onSelect: (Destination) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(SurfaceBg).padding(horizontal = 4.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().background(SurfaceBg).padding(horizontal = 4.dp, vertical = 8.dp).focusGroup(),
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
         listOf(Destination.HOME, Destination.IPTV, Destination.MOVIES, Destination.SERIES, Destination.SEARCH, Destination.LIBRARY, Destination.SETTINGS).forEach {
