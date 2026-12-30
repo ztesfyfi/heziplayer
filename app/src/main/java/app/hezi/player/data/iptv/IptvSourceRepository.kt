@@ -95,7 +95,8 @@ class IptvSourceRepository(
         val content = fetchHttpsText(address, "下载 XMLTV 节目单失败", 30_000, MAX_EPG_BYTES)
         val guide = withContext(Dispatchers.Default) { epgParser.parse(content) }
         require(guide.programmes.isNotEmpty()) { "XMLTV 文件中没有有效节目数据" }
-        dao.updateEpg(sourceId, content, System.currentTimeMillis())
+        val updatedRows = dao.updateEpg(sourceId, content, System.currentTimeMillis())
+        check(updatedRows == 1) { "IPTV 数据源已删除，未能保存 EPG 节目单" }
         return guide
     }
 
