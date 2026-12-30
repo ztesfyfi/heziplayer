@@ -12,5 +12,7 @@ data class IptvSourceEntity(
     val content: String,
     val enabled: Boolean = true,
     val sortOrder: Int = 0,
-    val updatedAtEpochMs: Long
+    val updatedAtEpochMs: Long,
+    val epgContent: String? = null,
+    val epgUpdatedAtEpochMs: Long? = null
 )
