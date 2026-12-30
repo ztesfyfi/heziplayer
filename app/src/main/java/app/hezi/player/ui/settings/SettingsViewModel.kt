@@ -2,15 +2,19 @@ package app.hezi.player.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.hezi.player.domain.error.AppErrorCategory
+import app.hezi.player.domain.error.AppErrorReporter
 import app.hezi.player.domain.preferences.PlayerPreferences
 import app.hezi.player.domain.preferences.PlayerPreferencesRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class SettingsViewModel(
-    private val preferencesRepository: PlayerPreferencesRepository
+    private val preferencesRepository: PlayerPreferencesRepository,
+    private val errorReporter: AppErrorReporter
 ) : ViewModel() {
     val preferences: StateFlow<PlayerPreferences> = preferencesRepository.preferences.stateIn(
         viewModelScope,
@@ -28,7 +32,13 @@ class SettingsViewModel(
 
     private fun update(transform: PlayerPreferences.() -> PlayerPreferences) {
         viewModelScope.launch {
-            preferencesRepository.update { current -> current.transform() }
+            try {
+                preferencesRepository.update { current -> current.transform() }
+            } catch (cause: CancellationException) {
+                throw cause
+            } catch (cause: Throwable) {
+                errorReporter.report(AppErrorCategory.STORAGE, "保存播放设置失败", cause)
+            }
         }
     }
 }
