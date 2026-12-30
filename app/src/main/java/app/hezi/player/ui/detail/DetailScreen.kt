@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -217,19 +218,26 @@ private fun DetailSources(detail: MediaDetail, onPlay: (Episode) -> Unit) {
         detail.playSources.forEach { source ->
             Column(
                 Modifier.fillMaxWidth().padding(bottom = 12.dp)
-                    .background(SurfaceBg, RoundedCornerShape(12.dp)).padding(14.dp)
+                    .background(SurfaceBg, RoundedCornerShape(12.dp)).padding(14.dp).focusGroup()
             ) {
                 Text(source.name, color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
                 source.episodes.forEach { episode ->
+                    var focused by rememberSaveable("episode-" + episode.id) { mutableStateOf(false) }
                     Text(
                         "▶  ${episode.title}",
-                        color = TextMain,
+                        color = if (focused) Accent else TextMain,
                         fontSize = 13.sp,
                         modifier = Modifier.fillMaxWidth()
+                            .onFocusChanged { focused = it.isFocused }
+                            .border(
+                                width = if (focused) 1.5.dp else 1.dp,
+                                color = if (focused) Accent else Color.Transparent,
+                                shape = RoundedCornerShape(8.dp)
+                            )
                             .clickable { onPlay(episode) }
                             .focusable()
-                            .padding(vertical = 7.dp)
+                            .padding(horizontal = 10.dp, vertical = 9.dp)
                     )
                 }
             }

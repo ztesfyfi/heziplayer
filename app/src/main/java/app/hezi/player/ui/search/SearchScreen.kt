@@ -114,10 +114,18 @@ internal fun SearchScreen(value: String, onValueChange: (String) -> Unit, onOpen
         is MediaScreenState.Error -> EmptyState("搜索失败", current.message)
         is MediaScreenState.Content -> {
             current.value.forEach { item ->
+                var focused by rememberSaveable(item.id) { mutableStateOf(false) }
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 6.dp)
+                        .onFocusChanged { focused = it.isFocused }
+                        .border(
+                            width = if (focused) 2.dp else 1.dp,
+                            color = if (focused) Accent else Color.Transparent,
+                            shape = RoundedCornerShape(12.dp)
+                        )
                         .background(SurfaceBg, RoundedCornerShape(12.dp))
                         .clickable { onOpenDetail(item.id) }
+                        .focusable()
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
