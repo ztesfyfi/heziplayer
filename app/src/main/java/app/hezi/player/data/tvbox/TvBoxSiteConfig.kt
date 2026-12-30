@@ -6,7 +6,8 @@ data class TvBoxSiteConfig(
     val api: String,
     val type: Int = 1,
     val searchable: Boolean = true,
-    val quickSearch: Boolean = true
+    val quickSearch: Boolean = true,
+    val enabled: Boolean = true
 )
 
 data class TvBoxConfigImportResult(
