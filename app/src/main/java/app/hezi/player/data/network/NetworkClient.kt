@@ -3,20 +3,35 @@ package app.hezi.player.data.network
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.net.Inet4Address
+import java.net.Inet6Address
+import java.net.InetAddress
 import java.net.URI
+import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
- * Shared HTTP client for remote media metadata and playlist requests.
- * Redirects are deliberately disabled so credentials and requests cannot be
- * forwarded to an unexpected host. Callers choose a strict response-size cap.
+ * PUBLIC_ONLY is the safe default for remote metadata/config requests.
+ * USER_CONFIGURED is only for endpoints the user explicitly added, such as
+ * private-LAN IPTV and TVBox servers. Redirects remain disabled for both.
+ */
+enum class NetworkAccessPolicy {
+    PUBLIC_ONLY,
+    USER_CONFIGURED
+}
+
+/**
+ * Shared HTTP client. The policy DNS resolver validates the exact address list
+ * OkHttp will connect to, avoiding a separate check-then-resolve DNS rebinding
+ * window. A hostname is rejected if any returned address violates the policy.
  */
 class NetworkClient(
     private val client: OkHttpClient = OkHttpClient.Builder()
@@ -34,7 +49,8 @@ class NetworkClient(
         maxBytes: Int,
         readTimeoutMs: Int? = null,
         accept: String = "*/*",
-        userAgent: String = "HeziPlayer/0.1"
+        userAgent: String = "HeziPlayer/0.1",
+        accessPolicy: NetworkAccessPolicy = NetworkAccessPolicy.PUBLIC_ONLY
     ): String {
         require(maxBytes > 0) { "maxBytes must be positive" }
         val uri = runCatching { URI(address) }.getOrNull()
@@ -52,9 +68,12 @@ class NetworkClient(
             .header("User-Agent", userAgent)
             .build()
 
-        val requestClient = readTimeoutMs?.let { timeout ->
-            client.newBuilder().readTimeout(timeout.toLong(), TimeUnit.MILLISECONDS).build()
-        } ?: client
+        // Dns.lookup returns the validated addresses directly to OkHttp; it does
+        // not perform a second DNS lookup between validation and connection.
+        val requestClient = client.newBuilder()
+            .dns(PolicyDns(accessPolicy))
+            .apply { if (readTimeoutMs != null) readTimeout(readTimeoutMs.toLong(), TimeUnit.MILLISECONDS) }
+            .build()
 
         return suspendCancellableCoroutine { continuation ->
             val call = requestClient.newCall(request)
@@ -102,4 +121,70 @@ class NetworkClient(
             })
         }
     }
+}
+
+private class PolicyDns(
+    private val policy: NetworkAccessPolicy,
+    private val delegate: Dns = Dns.SYSTEM
+) : Dns {
+    override fun lookup(hostname: String): List<InetAddress> {
+        val addresses = delegate.lookup(hostname)
+        if (addresses.isEmpty()) throw UnknownHostException("DNS 未返回地址：$hostname")
+        val rejected = addresses.firstOrNull { !NetworkAddressPolicy.isAllowed(it, policy) }
+        if (rejected != null) {
+            throw UnknownHostException("目标地址不符合网络访问策略：$hostname -> ${rejected.hostAddress}")
+        }
+        return addresses
+    }
+}
+
+/** Pure address classifier, kept internal so its edge cases can be unit-tested. */
+internal object NetworkAddressPolicy {
+    fun isAllowed(address: InetAddress, policy: NetworkAccessPolicy): Boolean {
+        val bytes = address.address
+        val ipv4 = when {
+            address is Inet4Address -> bytes
+            address is Inet6Address && isIpv4Mapped(bytes) -> bytes.copyOfRange(12, 16)
+            else -> null
+        }
+
+        if (address.isAnyLocalAddress || address.isLoopbackAddress || address.isMulticastAddress) return false
+        if (ipv4 != null) {
+            val a = ipv4[0].toInt() and 0xff
+            val b = ipv4[1].toInt() and 0xff
+            val c = ipv4[2].toInt() and 0xff
+            // Unspecified/current network, shared address space, documentation,
+            // benchmarking, multicast/reserved and limited broadcast ranges.
+            if (a == 0 || a == 127 || a >= 224 || (a == 100 && b in 64..127) ||
+                (a == 192 && b == 0 && c == 0) ||
+                (a == 192 && b == 0 && c == 2) ||
+                (a == 198 && b in 18..19) ||
+                (a == 198 && b == 51 && c == 100) ||
+                (a == 203 && b == 0 && c == 113) ||
+                (a == 255 && b == 255 && c == 255 && (ipv4[3].toInt() and 0xff) == 255)
+            ) return false
+            val privateOrLinkLocal = a == 10 || (a == 172 && b in 16..31) ||
+                (a == 192 && b == 168) || (a == 169 && b == 254)
+            return policy == NetworkAccessPolicy.USER_CONFIGURED || !privateOrLinkLocal
+        }
+
+        if (address is Inet6Address) {
+            val first = bytes[0].toInt() and 0xff
+            val second = bytes[1].toInt() and 0xff
+            val uniqueLocal = (first and 0xfe) == 0xfc
+            val documentation = first == 0x20 && second == 0x01 && (bytes[2].toInt() and 0xff) == 0x0d && (bytes[3].toInt() and 0xff) == 0xb8
+            val transition = first == 0x20 && second == 0x01 && (bytes[2].toInt() and 0xff) == 0x00 || first == 0x20 && second == 0x02
+            val linkLocal = first == 0xfe && (second and 0xc0) == 0x80
+            // IPv6 site-local is deprecated but still non-public.
+            val siteLocal = first == 0xfe && (second and 0xc0) == 0xc0
+            if (documentation || transition) return false
+            if (policy == NetworkAccessPolicy.PUBLIC_ONLY && (uniqueLocal || linkLocal || siteLocal)) return false
+            if (policy == NetworkAccessPolicy.USER_CONFIGURED && siteLocal) return false
+        }
+        return true
+    }
+
+    private fun isIpv4Mapped(bytes: ByteArray): Boolean =
+        bytes.size == 16 && (0 until 10).all { bytes[it].toInt() == 0 } &&
+            bytes[10].toInt() == -1 && bytes[11].toInt() == -1
 }

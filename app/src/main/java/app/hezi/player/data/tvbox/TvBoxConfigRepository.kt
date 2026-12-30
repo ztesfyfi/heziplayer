@@ -1,6 +1,7 @@
 package app.hezi.player.data.tvbox
 
 import app.hezi.player.data.network.NetworkClient
+import app.hezi.player.data.network.NetworkAccessPolicy
 import app.hezi.player.domain.local.LocalMediaStore
 import app.hezi.player.domain.local.SavedTvBoxSite
 import kotlinx.coroutines.flow.Flow
@@ -55,7 +56,7 @@ class TvBoxConfigRepository(
                 !uri.host.isNullOrBlank() &&
                 uri.rawUserInfo.isNullOrBlank()
         ) { "配置地址必须是有效的 HTTP(S) URL，且不能包含账号密码" }
-        val json = networkClient.getText(address, maxBytes = MAX_CONFIG_BYTES, accept = "application/json")
+        val json = networkClient.getText(address, maxBytes = MAX_CONFIG_BYTES, accept = "application/json", accessPolicy = NetworkAccessPolicy.USER_CONFIGURED)
         return importJson(json)
     }
 

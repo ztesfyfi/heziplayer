@@ -3,6 +3,7 @@ package app.hezi.player.data.iptv
 import android.net.Uri
 import app.hezi.player.data.local.dao.IptvSourceDao
 import app.hezi.player.data.network.NetworkClient
+import app.hezi.player.data.network.NetworkAccessPolicy
 import app.hezi.player.data.local.entity.IptvSourceEntity
 import app.hezi.player.domain.model.IptvGroup
 import kotlinx.coroutines.Dispatchers
@@ -162,7 +163,8 @@ class IptvSourceRepository(
                 address,
                 maxBytes = maxBytes,
                 readTimeoutMs = readTimeoutMs,
-                accept = "application/vnd.apple.mpegurl, application/xml, text/xml, text/plain, */*"
+                accept = "application/vnd.apple.mpegurl, application/xml, text/xml, text/plain, */*",
+                accessPolicy = NetworkAccessPolicy.USER_CONFIGURED
             )
         } catch (error: IOException) {
             throw IOException("$failureMessage：${error.message}", error)
