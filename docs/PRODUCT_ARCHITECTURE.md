@@ -14,7 +14,8 @@ These are separate responsibilities:
 ## UI experience to establish first
 
 - Home: featured title, continue watching, recently updated, and curated content rows.
-- Browse: movie/series categories, sorting and filtering entry points.
+- Movies / Series: TVBox VOD categories, sorting and filtering entry points.
+- IPTV Live TV: a separate first-level destination for user-provided live channel sources, groups, favorites, and EPG.
 - Search: one search entry with results from enabled TVBox sites.
 - Detail: poster/backdrop, metadata, overview, source/line selection, episode selection.
 - Player: playback surface and common controls, with TV remote and touch interaction.
@@ -27,7 +28,7 @@ These are separate responsibilities:
 - Phone: bottom navigation, touch-first cards, portrait and landscape layouts.
 - Tablet: navigation rail plus wider content columns; detail can use a two-pane layout.
 
-All three form factors use the same destinations, view models, domain models, and repositories. Only presentation arrangement and input behavior adapt.
+All three form factors use the same destinations, view models, domain models, and repositories. Only presentation arrangement and input behavior adapt. IPTV is a first-level product destination alongside VOD browsing, Search, Library, and Settings; it must not be buried inside TVBox or Settings.
 
 ## IPTV and WebView boundary
 
@@ -153,7 +154,7 @@ This milestone establishes navigation, responsive layout, screen states, reusabl
 
 ## Delivery roadmap and priority
 
-The order below is intentional. Do not move IPTV live TV ahead of the VOD foundation, and do not connect real providers before the adaptive UI and screen-state contracts are stable.
+The order below is intentional: IPTV is a first-level destination in the product information architecture, but its parser and live playback implementation follow the stable VOD playback foundation. Do not connect real providers before the adaptive UI and screen-state contracts are stable.
 
 ### Priority 1 — Adaptive framework (P0, highest)
 - Replace fixed-width and ad-hoc TV/tablet checks with Android window size classes and adaptive navigation.
@@ -189,8 +190,10 @@ The order below is intentional. Do not move IPTV live TV ahead of the VOD founda
 - Persist progress, favorites, and history using a stable MediaId composed from provider/source identity plus content identity; do not use a title alone as a primary key.
 - Add resume, next episode, and playback lifecycle recovery.
 
-### Priority 5 — Library and IPTV live TV (P1 after VOD)
-- Complete favorites, history, and continue-watching using the shared local data layer.
+### Priority 5 — IPTV live TV (P1 after VOD playback)
+- Add IPTV as a dedicated first-level destination, independent of TVBox VOD.
+- Implement M3U/M3U8 and TXT import first, then Xtream Codes and XMLTV EPG.
+- Support channel groups, search, favorites, logos, and live playback through Media3 for direct streams.
 - Keep IPTV/EPG as an independent feature area, not coupled to VOD browsing and playback.
 - Add M3U/M3U8 and TXT import, channel/group management, then Xtream Codes and XMLTV EPG.
 - Add channel playback and live-specific UI after the native playback foundation is stable.
