@@ -1,8 +1,8 @@
 package app.hezi.player.data.iptv
 
 import app.hezi.player.data.local.dao.IptvSourceDao
-import app.hezi.player.data.network.NetworkClient
 import app.hezi.player.data.local.entity.IptvSourceEntity
+import app.hezi.player.data.network.NetworkClient
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -40,7 +40,7 @@ class IptvSourceRepositoryTest {
         val result = repository.importPlaylist(
             "测试直播",
             IptvFormat.M3U,
-            "#EXTM3U\n#EXTINF:-1 group-title=\"新闻\",新闻台\nhttps://stream.example/news.m3u8"
+            "#EXTM3U\\n#EXTINF:-1 group-title=\\"新闻\\",新闻台\\nhttps://stream.example/news.m3u8"
         )
 
         assertEquals(1, result.channelCount)
@@ -53,7 +53,7 @@ class IptvSourceRepositoryTest {
         val dao = FakeDao()
         val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient())
         val result = repository.importPlaylist(
-            "测试直播", IptvFormat.TXT, "#新闻#\n新闻台,https://stream.example/news.m3u8"
+            "测试直播", IptvFormat.TXT, "#新闻#\\n新闻台,https://stream.example/news.m3u8"
         )
         repository.setEnabled(result.id, false)
 
@@ -72,7 +72,7 @@ class IptvSourceRepositoryTest {
             id = "saved",
             name = "直播",
             format = IptvFormat.M3U.name,
-            content = "#EXTM3U\n#EXTINF:-1,频道\nhttps://stream.example/live.m3u8",
+            content = "#EXTM3U\\n#EXTINF:-1,频道\\nhttps://stream.example/live.m3u8",
             updatedAtEpochMs = 1L,
             epgContent = xml
         )
@@ -86,7 +86,7 @@ class IptvSourceRepositoryTest {
     @Test
     fun epgImportFailsIfSourceWasDeletedBeforeSave() = runBlocking {
         val dao = FakeDao()
-        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser())
+        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient())
         val xml = """<tv><programme channel="cctv1" start="20261230120000 +0000" stop="20261230130000 +0000"><title>午间新闻</title></programme></tv>"""
 
         try {
@@ -101,7 +101,7 @@ class IptvSourceRepositoryTest {
     fun identicalImportsHaveStableIdentity() = runBlocking {
         val dao = FakeDao()
         val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient())
-        val content = "#EXTM3U\n#EXTINF:-1,新闻台\nhttps://stream.example/news.m3u8"
+        val content = "#EXTM3U\\n#EXTINF:-1,新闻台\\nhttps://stream.example/news.m3u8"
         val first = repository.importPlaylist("相同", IptvFormat.M3U, content)
         val second = repository.importPlaylist("相同", IptvFormat.M3U, content)
 
