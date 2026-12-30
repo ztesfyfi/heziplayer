@@ -195,13 +195,13 @@ private fun HeziPlayerApp(activity: ComponentActivity) {
                                 twoPane = false,
                                 onBack = { selectedItemId = null },
                 onPlay = { playbackUrl, media, episode ->
-                                    playbackSession = PlaybackSession(
-                                        mediaStableId = media.id,
-                                        title = media.title,
-                                        posterUrl = media.posterUrl,
-                                        episodeId = episode.id,
-                                        episodeTitle = episode.title,
-                                        playbackUrl = playbackUrl
+                                    playbackSession = createPlaybackSession(
+                                        media.id,
+                                        media.title,
+                                        media.posterUrl,
+                                        episode.id,
+                                        episode.title,
+                                        playbackUrl
                                     )
                                 }
                             )
