@@ -201,7 +201,7 @@ internal fun BrowseScreen(
     Spacer(Modifier.height(16.dp))
     when (val current = categories) {
         MediaScreenState.Loading -> Text("正在读取分类…", color = TextMuted, fontSize = 12.sp)
-        MediaScreenState.Empty -> EmptyState("暂无$title分类", "请检查已启用的 TVBox 数据源是否提供了对应分类。")
+        MediaScreenState.Empty -> EmptyState("暂无" + title + "分类", "请检查已启用的 TVBox 数据源是否提供了对应分类。")
         is MediaScreenState.Error -> EmptyState("分类加载失败", current.message, action = "重新加载", onAction = { viewModel.load(kind) })
         is MediaScreenState.Content -> Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -216,7 +216,7 @@ internal fun BrowseScreen(
     }
     Spacer(Modifier.height(18.dp))
     when (val current = items) {
-        MediaScreenState.Loading -> EmptyState("正在加载$title", "正在读取所选分类的影片列表。")
+        MediaScreenState.Loading -> EmptyState("正在加载" + title, "正在读取所选分类的影片列表。")
         MediaScreenState.Empty -> EmptyState("这个分类暂时没有内容", "可以切换其他分类，或检查数据源。")
         is MediaScreenState.Error -> EmptyState("内容加载失败", current.message)
         is MediaScreenState.Content -> {
