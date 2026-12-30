@@ -12,6 +12,7 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.URI
 import java.security.MessageDigest
+import java.util.LinkedHashMap
 
 data class IptvSourceSummary(
     val id: String,
@@ -29,14 +30,44 @@ class IptvSourceRepository(
     private val epgParser: XmlTvEpgParser,
     private val networkClient: NetworkClient
 ) {
-    fun observeSources(): Flow<List<IptvSourceSummary>> = dao.observeAll().map { rows ->
-        // Playlist parsing can be expensive for large IPTV lists; never do it on the UI thread.
-        withContext(Dispatchers.Default) {
-            rows.map { row ->
-                val format = IptvFormat.valueOf(row.format)
-                val groups = runCatching { parser.parse(row.content, format) }.getOrDefault(emptyList())
-                IptvSourceSummary(row.id, row.name, format, row.enabled, groups.size, groups.sumOf { it.channels.size }, row.epgContent != null)
+    // Keep only lightweight counts, not parsed channel lists, to avoid retaining large playlists in memory.
+    private data class SummaryCacheEntry(
+        val contentFingerprint: String,
+        val format: IptvFormat,
+        val groupCount: Int,
+        val channelCount: Int
+    )
+
+    private val summaryCache = object : LinkedHashMap<String, SummaryCacheEntry>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, SummaryCacheEntry>?): Boolean = size > 64
+    }
+
+    private fun summarize(row: IptvSourceEntity): IptvSourceSummary {
+        val format = IptvFormat.valueOf(row.format)
+        val fingerprint = MessageDigest.getInstance("SHA-256")
+            .digest(row.content.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        val cached = synchronized(summaryCache) { summaryCache[row.id] }
+        val counts = if (cached != null && cached.contentFingerprint == fingerprint && cached.format == format) {
+            cached
+        } else {
+            val groups = runCatching { parser.parse(row.content, format) }.getOrDefault(emptyList())
+            SummaryCacheEntry(fingerprint, format, groups.size, groups.sumOf { it.channels.size }).also {
+                synchronized(summaryCache) { summaryCache[row.id] = it }
             }
+        }
+        return IptvSourceSummary(
+            row.id, row.name, format, row.enabled,
+            counts.groupCount, counts.channelCount, row.epgContent != null
+        )
+    }
+
+    fun observeSources(): Flow<List<IptvSourceSummary>> = dao.observeAll().map { rows ->
+        // Reuse counts for unchanged playlists; parse only newly imported or edited content.
+        withContext(Dispatchers.Default) {
+            val activeIds = rows.mapTo(HashSet()) { it.id }
+            synchronized(summaryCache) { summaryCache.keys.retainAll(activeIds) }
+            rows.map(::summarize)
         }
     }
 
