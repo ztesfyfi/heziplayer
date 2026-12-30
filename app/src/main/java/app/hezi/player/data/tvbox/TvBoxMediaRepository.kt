@@ -71,9 +71,7 @@ class TvBoxMediaRepository(
                 }
             }.awaitAll()
         }.flatten()
-        return results.distinctBy { item ->
-            "${item.title.trim().lowercase()}|${item.year.trim()}"
-        }
+        return deduplicateMediaSearchResults(results)
     }
 
     override suspend fun getDetail(itemId: String): MediaDetail? {
