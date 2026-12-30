@@ -1,7 +1,6 @@
 package app.hezi.player.ui.settings
 
 import android.content.res.Configuration
-import android.net.Uri
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -58,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hezi.player.data.tvbox.TvBoxConfigRepository
+import app.hezi.player.domain.playback.WebPlayerUrlTemplate
 import app.hezi.player.domain.model.MediaItem
 import app.hezi.player.domain.model.MediaDetail
 import app.hezi.player.domain.repository.MediaSection
@@ -183,7 +183,7 @@ internal fun SettingsScreen() {
         Text("仅接受 HTTPS 页面；模板必须包含 {url}，播放地址会先进行 URL 编码。", color = TextMuted, fontSize = 11.sp)
         Button(
             onClick = { settingsViewModel.setWebPlayerUrlTemplate(webPlayerTemplate.trim()) },
-            enabled = webPlayerTemplate.isBlank() || isValidWebPlayerTemplate(webPlayerTemplate)
+            enabled = webPlayerTemplate.isBlank() || WebPlayerUrlTemplate.isValid(webPlayerTemplate)
         ) { Text("保存网页播放器模板") }
         Text("默认倍速", color = TextMuted, fontSize = 12.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -283,9 +283,3 @@ private fun SettingsCard(title: String, description: String) {
 }
 
 
-private fun isValidWebPlayerTemplate(template: String): Boolean {
-    if (!template.contains("{url}")) return false
-    val expanded = template.replace("{url}", Uri.encode("https://media.example/stream.m3u8"))
-    val uri = Uri.parse(expanded)
-    return uri.scheme.equals("https", true) && !uri.host.isNullOrBlank() && uri.userInfo.isNullOrBlank()
-}
