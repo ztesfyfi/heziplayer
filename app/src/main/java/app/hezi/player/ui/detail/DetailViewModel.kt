@@ -7,6 +7,7 @@ import app.hezi.player.domain.error.AppErrorReporter
 import app.hezi.player.domain.local.LocalMediaStore
 import app.hezi.player.domain.local.SavedMedia
 import app.hezi.player.domain.model.MediaDetail
+import app.hezi.player.domain.model.PlaybackUrl
 import app.hezi.player.domain.model.MediaId
 import app.hezi.player.domain.repository.MediaRepository
 import app.hezi.player.ui.state.MediaScreenState
@@ -48,6 +49,17 @@ class DetailViewModel(
         }
     }
 
+    fun resolvePlaybackUrl(episodeId: String, onResolved: (PlaybackUrl) -> Unit) {
+        viewModelScope.launch {
+            try {
+                onResolved(repository.resolvePlaybackUrl(episodeId))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                errorReporter.report(AppErrorCategory.PLAYBACK, "播放地址解析失败：${error.message.orEmpty()}", error)
+            }
+        }
+    }
     fun toggleFavorite() {
         val detail = (mutableState.value as? MediaScreenState.Content)?.value ?: return
         val media = detail.media
