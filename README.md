@@ -58,7 +58,7 @@ The following reflects code merged into `main`. Open pull requests and physical-
 - Dedicated first-level IPTV navigation destination.
 - Import-size limits, off-main-thread parsing, and source-deletion race protection.
 
-MediaHub publish-token subscription, per-subscription site ownership, ETag/local snapshots, automatic scheduled refresh, retry/backoff, robust real-world EPG matching, full Xtream EPG retrieval, and real-source playback validation remain in progress. A conservative XMLTV channel-name auto-matching change is under review and is not yet part of `main`.
+MediaHub publish-token subscription, per-subscription site ownership, ETag/304 conditional refresh, immutable local snapshots, Settings subscription management, and startup local-snapshot-first refresh are implemented. Automatic periodic refresh, retry/backoff, bounded Home provider concurrency, robust real-world EPG matching, full Xtream EPG retrieval, and real-source playback validation remain outstanding. A conservative XMLTV channel-name auto-matching change is under review and is not yet part of `main`.
 
 ### Playback and artwork
 
@@ -72,16 +72,18 @@ Network interruption recovery, bounded retry/source fallback, process recreation
 
 ### Persistence
 
-Room database: `hezi-player.db`, schema version 3. Migrations 1→2 and 2→3 are registered and the v1→v3 migration regression test is merged. The generated v3 schema is available as a CI artifact; the repository JSON file is still pending.
+Room database: `hezi-player.db`, schema version 4. Migrations 1→2, 2→3, and 3→4 are registered. The v1→v4 migration regression test verifies legacy data preservation and the new subscription/snapshot tables. CI exports the generated v4 schema artifact; committing the generated JSON file into the repository is still pending.
 
 | Table | Purpose |
 |---|---|
 | `favorites` | Saved media and source identity |
 | `watch_progress` | Resume position and watch history |
-| `tvbox_sites` | Imported TVBox site definitions and enable/order state |
+| `tvbox_sites` | Imported TVBox site definitions, enable/order state, and nullable subscription ownership |
 | `iptv_sources` | IPTV playlist/source definitions and EPG content |
+| `config_subscriptions` | MediaHub publish-token URL, enable state, ETag/Last-Modified and last refresh status |
+| `config_snapshots` | Immutable per-subscription JSON payload, SHA-256, validators and source count |
 
-DataStore stores playback engine, speed, preferred quality, subtitle settings, resume/autoplay behavior, and the WebView URL template. The generated Room schema artifact and migration verification are available from CI; committing the generated JSON schema into the repository remains outstanding.
+DataStore stores playback engine, speed, preferred quality, subtitle settings, resume/autoplay behavior, and the WebView URL template. MediaHub subscription sites are isolated by `subscriptionId`; refresh applies a validated payload, snapshot, ETag and site replacement in one Room transaction. HTTP 304 leaves the current site set untouched, and a failed refresh preserves the last successful snapshot. The generated Room v4 schema artifact and migration verification are available from CI; committing the generated JSON schema into the repository remains outstanding.
 
 ## Architecture
 
