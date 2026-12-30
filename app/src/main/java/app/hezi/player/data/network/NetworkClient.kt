@@ -88,7 +88,8 @@ class NetworkClient(
         userAgent: String,
         accessPolicy: NetworkAccessPolicy,
         requestHeaders: Map<String, String>,
-        acceptedStatusCodes: Set<Int>    ): NetworkTextResponse {
+        acceptedStatusCodes: Set<Int>
+    ): NetworkTextResponse {
         require(maxBytes > 0) { "maxBytes must be positive" }
         val uri = runCatching { URI(address) }.getOrNull()
         require(
