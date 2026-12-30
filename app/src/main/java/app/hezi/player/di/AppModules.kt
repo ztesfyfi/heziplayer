@@ -6,6 +6,7 @@ import app.hezi.player.data.local.HeziDatabase
 import app.hezi.player.data.local.RoomLocalMediaStore
 import app.hezi.player.data.iptv.IptvPlaylistParser
 import app.hezi.player.data.iptv.IptvSourceRepository
+import app.hezi.player.data.iptv.XmlTvEpgParser
 import app.hezi.player.data.preferences.DataStorePlayerPreferencesRepository
 import app.hezi.player.data.playback.Media3PlaybackCoordinator
 import app.hezi.player.data.tvbox.TvBoxConfigRepository
@@ -34,7 +35,7 @@ val appModule = module {
             androidContext(),
             HeziDatabase::class.java,
             "hezi-player.db"
-        ).addMigrations(HeziDatabase.MIGRATION_1_2).build()
+        ).addMigrations(HeziDatabase.MIGRATION_1_2, HeziDatabase.MIGRATION_2_3).build()
     }
     single<LocalMediaStore> { RoomLocalMediaStore(get()) }
     single<PlayerPreferencesRepository> {
@@ -45,7 +46,8 @@ val appModule = module {
     single<PlaybackCoordinator> { get<Media3PlaybackCoordinator>() }
     single { TvBoxJsonConfigParser() }
     single { IptvPlaylistParser() }
-    single { IptvSourceRepository(get(), get()) }
+    single { XmlTvEpgParser() }
+    single { IptvSourceRepository(get(), get(), get()) }
     single { TvBoxConfigRepository(get(), get()) }
     single { TvBoxProviderFactory(get()) }
     single<MediaRepository> { TvBoxMediaRepository(get(), get()) }
