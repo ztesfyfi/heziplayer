@@ -248,7 +248,7 @@ private fun DestinationScreen(
         Destination.HOME -> HomeScreen(onOpenDetail)
         Destination.MOVIES -> BrowseScreen("电影", "从已启用的 TVBox 站点聚合电影内容。", onOpenDetail)
         Destination.SERIES -> BrowseScreen("剧集", "剧集、综艺与动漫将由 TVBox 站点提供。", onOpenDetail)
-        Destination.SEARCH -> SearchScreen(searchText, onSearchChange)
+        Destination.SEARCH -> SearchScreen(searchText, onSearchChange, onOpenDetail)
         Destination.LIBRARY -> LibraryScreen()
         Destination.SETTINGS -> SettingsScreen()
     }
@@ -405,7 +405,7 @@ private fun BrowseScreen(title: String, description: String, onOpenDetail: (Stri
 }
 
 @Composable
-private fun SearchScreen(value: String, onValueChange: (String) -> Unit) {
+private fun SearchScreen(value: String, onValueChange: (String) -> Unit, onOpenDetail: (String) -> Unit) {
     val viewModel: SearchViewModel = koinViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(value) { viewModel.search(value) }
@@ -433,7 +433,7 @@ private fun SearchScreen(value: String, onValueChange: (String) -> Unit) {
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 6.dp)
                         .background(SurfaceBg, RoundedCornerShape(12.dp))
-                        .clickable { /* Detail navigation is connected in the next UI pass. */ }
+                        .clickable { onOpenDetail(item.id) }
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
