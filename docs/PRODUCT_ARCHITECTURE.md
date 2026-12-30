@@ -195,8 +195,6 @@ The order below is intentional: IPTV is a first-level destination in the product
 - Implement M3U/M3U8 and TXT import first, then Xtream Codes and XMLTV EPG.
 - Support channel groups, search, favorites, logos, and live playback through Media3 for direct streams.
 - Keep IPTV/EPG as an independent feature area, not coupled to VOD browsing and playback.
-- Add M3U/M3U8 and TXT import, channel/group management, then Xtream Codes and XMLTV EPG.
-- Add channel playback and live-specific UI after the native playback foundation is stable.
 
 ### Later capabilities (P2)
 - Local files, SMB/WebDAV, picture-in-picture, external player handoff.
