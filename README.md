@@ -110,6 +110,27 @@ APK output:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
+## Release signing
+
+Release signing is configured but remains inactive until a keystore and its credentials are supplied. Do not commit a keystore or passwords to the repository.
+
+For GitHub Actions, add these repository Actions secrets under **Settings → Secrets and variables → Actions**:
+
+| Secret | Value |
+|---|---|
+| `HEZI_RELEASE_KEYSTORE_BASE64` | Base64-encoded contents of the release `.jks` / `.keystore` file |
+| `HEZI_RELEASE_STORE_PASSWORD` | Keystore password |
+| `HEZI_RELEASE_KEY_ALIAS` | Key alias |
+| `HEZI_RELEASE_KEY_PASSWORD` | Key password |
+
+Once all four secrets exist, pushes to `main` and manual workflow runs also build and upload the signed `HeziPlayer-release-signed` APK artifact. Pull-request builds do not access signing secrets. The debug APK and unit tests continue to run without signing configuration.
+
+For a local release build, provide the same four values as Gradle properties or environment variables named `HEZI_RELEASE_STORE_FILE`, `HEZI_RELEASE_STORE_PASSWORD`, `HEZI_RELEASE_KEY_ALIAS`, and `HEZI_RELEASE_KEY_PASSWORD`, then run:
+
+```bash
+./gradlew :app:assembleRelease
+```
+
 ## Roadmap
 
 ### P0 — TVBox runtime compatibility
