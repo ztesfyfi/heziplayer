@@ -55,10 +55,7 @@ class DetailViewModel(
             if (mutableIsFavorite.value) {
                 localStore.removeFavorite(media.id)
             } else {
-                val identity = MediaId.parse(media.id) ?: run {
-                    errorReporter.report(AppErrorCategory.STORAGE, "无法保存收藏：影片标识无效")
-                    return@launch
-                }
+                val identity = MediaId.parse(media.id) ?: MediaId("local", media.id)
                 localStore.saveFavorite(
                     SavedMedia(
                         stableId = media.id,
