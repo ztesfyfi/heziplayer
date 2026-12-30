@@ -57,7 +57,7 @@ val appModule = module {
     single { MediaHubSubscriptionRepository(get(), get(), get()) }
     single { TvBoxProviderFactory(get(), get()) }
     single<MediaRepository> { TvBoxMediaRepository(get(), get()) }
-    viewModel { HomeViewModel(get(), get()) }
+    viewModel { HomeViewModel(get(), get(), get()) }
     viewModel { BrowseViewModel(get(), get()) }
     viewModel { IptvViewModel(get(), get()) }
     viewModel { DetailViewModel(get(), get(), get()) }
