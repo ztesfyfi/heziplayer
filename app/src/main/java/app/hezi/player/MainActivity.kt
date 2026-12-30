@@ -55,6 +55,7 @@ import app.hezi.player.domain.repository.MediaSection
 import app.hezi.player.ui.home.HomeViewModel
 import app.hezi.player.ui.detail.DetailViewModel
 import app.hezi.player.ui.search.SearchViewModel
+import app.hezi.player.ui.library.LibraryViewModel
 import app.hezi.player.ui.state.MediaScreenState
 import org.koin.androidx.compose.koinViewModel
 
@@ -234,7 +235,7 @@ private fun DestinationScreen(
         Destination.MOVIES -> BrowseScreen("电影", "从已启用的 TVBox 站点聚合电影内容。", onOpenDetail)
         Destination.SERIES -> BrowseScreen("剧集", "剧集、综艺与动漫将由 TVBox 站点提供。", onOpenDetail)
         Destination.SEARCH -> SearchScreen(searchText, onSearchChange, onOpenDetail)
-        Destination.LIBRARY -> LibraryScreen()
+        Destination.LIBRARY -> LibraryScreen(onOpenDetail)
         Destination.SETTINGS -> SettingsScreen()
     }
 }
@@ -389,11 +390,63 @@ private fun SearchScreen(value: String, onValueChange: (String) -> Unit, onOpenD
 }
 
 @Composable
-private fun LibraryScreen() {
-    EmptyState(
-        title = "你的片库",
-        message = "收藏、观看历史、继续观看和本地媒体入口统一放在这里。数据将保存在设备本地。"
-    )
+private fun LibraryScreen(onOpenDetail: (String) -> Unit) {
+    val viewModel: LibraryViewModel = koinViewModel()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    when (val current = state) {
+        MediaScreenState.Loading -> EmptyState("正在读取片库", "正在加载本地收藏和观看记录。")
+        MediaScreenState.Empty -> EmptyState(
+            "你的片库还是空的",
+            "收藏的影片和观看进度会保存在设备本地。"
+        )
+        is MediaScreenState.Error -> EmptyState("片库加载失败", current.message)
+        is MediaScreenState.Content -> {
+            if (current.value.continueWatching.isNotEmpty()) {
+                Text("继续观看", color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(10.dp))
+                current.value.continueWatching.forEach { progress ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                            .background(SurfaceBg, RoundedCornerShape(12.dp))
+                            .clickable { onOpenDetail(progress.stableId) }
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(progress.title, color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                progress.episodeTitle.orEmpty().ifBlank { "继续播放" },
+                                color = TextMuted,
+                                fontSize = 11.sp
+                            )
+                        }
+                        Text(
+                            if (progress.durationMs > 0L) "${(progress.positionMs * 100 / progress.durationMs).coerceIn(0L, 100L)}%" else "未完成",
+                            color = Accent,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+            }
+            if (current.value.favorites.isNotEmpty()) {
+                Text("我的收藏", color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(10.dp))
+                current.value.favorites.forEach { favorite ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                            .background(SurfaceBg, RoundedCornerShape(12.dp))
+                            .clickable { onOpenDetail(favorite.stableId) }
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(favorite.title, color = TextMain, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        Text("›", color = Accent, fontSize = 22.sp)
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
