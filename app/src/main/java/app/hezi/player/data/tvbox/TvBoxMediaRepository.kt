@@ -63,7 +63,7 @@ class TvBoxMediaRepository(
         val provider = providerFactory.createEnabled().firstOrNull { it.providerId == identity.providerId }
             ?: return emptyList()
         val category = provider.loadCategories().firstOrNull { it.id == identity.contentId } ?: return emptyList()
-        val kind = category.name.toMediaKind()
+        val kind = classifyTvBoxCategory(category.name)
         return provider.loadCategory(identity.contentId, page.coerceAtLeast(1))
             .map { it.toDomain(provider.providerId, kind) }
     }
