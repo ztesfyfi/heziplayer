@@ -20,7 +20,7 @@ class TvBoxScriptRuntimeTest {
     )
 
     @Test
-    fun forwardsOperationAndReturnsFakeResponse() = runBlocking {
+    fun forwardsOperationAndReturnsFakeResponse(): Unit = runBlocking {
         val runtime = BoundedTvBoxScriptRuntime(
             FakeTvBoxScriptRuntime { call ->
                 assertEquals(TvBoxScriptOperation.HOME, call.operation)
@@ -33,7 +33,7 @@ class TvBoxScriptRuntimeTest {
     }
 
     @Test
-    fun rejectsOversizedScriptBeforeCallingRuntime() = runBlocking {
+    fun rejectsOversizedScriptBeforeCallingRuntime(): Unit = runBlocking {
         val calls = AtomicInteger()
         val runtime = BoundedTvBoxScriptRuntime(
             FakeTvBoxScriptRuntime {
@@ -50,7 +50,7 @@ class TvBoxScriptRuntimeTest {
     }
 
     @Test
-    fun rejectsOversizedInputBeforeCallingRuntime() = runBlocking {
+    fun rejectsOversizedInputBeforeCallingRuntime(): Unit = runBlocking {
         val runtime = BoundedTvBoxScriptRuntime(
             FakeTvBoxScriptRuntime { TvBoxScriptResponse("{}") },
             TvBoxScriptRuntimeLimits(maxInputChars = 2)
@@ -62,7 +62,7 @@ class TvBoxScriptRuntimeTest {
     }
 
     @Test
-    fun rejectsOversizedRuntimeOutput() = runBlocking {
+    fun rejectsOversizedRuntimeOutput(): Unit = runBlocking {
         val runtime = BoundedTvBoxScriptRuntime(
             FakeTvBoxScriptRuntime { TvBoxScriptResponse("12345") },
             TvBoxScriptRuntimeLimits(maxOutputChars = 4)
@@ -74,7 +74,7 @@ class TvBoxScriptRuntimeTest {
     }
 
     @Test
-    fun appliesOperationDeadline() = runBlocking {
+    fun appliesOperationDeadline(): Unit = runBlocking {
         val runtime = BoundedTvBoxScriptRuntime(
             FakeTvBoxScriptRuntime {
                 delay(200)
@@ -89,7 +89,7 @@ class TvBoxScriptRuntimeTest {
     }
 
     @Test
-    fun preservesCancellation() = runBlocking {
+    fun preservesCancellation(): Unit = runBlocking {
         val runtime = BoundedTvBoxScriptRuntime(
             FakeTvBoxScriptRuntime { throw CancellationException("cancelled") }
         )
