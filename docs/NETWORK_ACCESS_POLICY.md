@@ -4,7 +4,7 @@ HeziPlayer supports both public media services and user-configured LAN services.
 
 ## User-configured endpoints
 
-IPTV playlist URLs, Xtream Codes servers, and XMLTV EPG URLs entered by the user accept HTTP or HTTPS. They use the `USER_CONFIGURED` address policy so Docker bridge networks, custom private IPv4 subnets, IPv6 ULA, and link-local services can be reached.
+IPTV playlist URLs, Xtream Codes servers, XMLTV EPG URLs, and user-configured web-player pages accept HTTP or HTTPS. They use the `USER_CONFIGURED` address policy so Docker bridge networks, custom private IPv4 subnets, IPv6 ULA, and link-local services can be reached.
 
 The resolver validates the complete DNS answer set and passes those validated addresses to OkHttp. Redirect following is disabled, so a configured endpoint cannot silently redirect the request to a different host.
 
@@ -18,4 +18,4 @@ HTTP is unencrypted. Playlist and EPG contents can be observed or modified in tr
 
 ## Trust boundary
 
-The private-network exception is used only for user-supplied source endpoints: IPTV/Xtream/EPG URLs and TVBox site APIs from a user-imported site configuration. Generic remote metadata/config requests retain the `PUBLIC_ONLY` default. Redirects remain disabled. Do not reuse `USER_CONFIGURED` for arbitrary URLs discovered inside untrusted remote content or automatic collection workflows.
+The private-network exception is used only for user-supplied source endpoints: IPTV/Xtream/EPG URLs, TVBox site APIs from a user-imported site configuration, and web-player pages selected from a configured source. Generic remote metadata/config requests retain the `PUBLIC_ONLY` default. HTTP WebView navigation is restricted to the configured page host; HTTPS navigation remains available. Do not reuse `USER_CONFIGURED` for arbitrary URLs discovered inside untrusted remote content or automatic collection workflows.
