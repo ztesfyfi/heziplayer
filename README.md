@@ -108,4 +108,6 @@ A contract or placeholder screen does not mean a feature is implemented. Each pr
 
 ## Legal and privacy
 
+HeziPlayer is licensed under the [Apache License 2.0](LICENSE). See the license text for permissions, conditions, and limitations.
+
 Users are responsible for configuring media sources they are authorized to access. HeziPlayer does not bundle third-party channel lists or copyrighted media catalogs.
