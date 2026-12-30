@@ -83,6 +83,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import org.json.JSONObject
 import app.hezi.player.ui.theme.*
 
 @Composable
@@ -108,7 +109,7 @@ internal fun SettingsScreen() {
                     }
                     repository.importJson(json)
                 }.onSuccess { result ->
-                    status = "导入成功：${result.imported.size} 个站点；跳过 ${result.rejected.size} 个不支持或无效站点。"
+                    status = "导入 ${result.imported.size} 个站点：可运行 ${result.runnableCount} 个，待运行环境支持 ${result.pendingRuntimeCount} 个；无效 ${result.rejected.size} 个。"
                 }.onFailure { error ->
                     status = error.message ?: "配置导入失败"
                 }
@@ -132,7 +133,7 @@ internal fun SettingsScreen() {
                     scope.launch {
                         runCatching { repository.importFromUrl(configUrl.trim()) }
                             .onSuccess { result ->
-                                status = "导入成功：${result.imported.size} 个站点；跳过 ${result.rejected.size} 个不支持或无效站点。"
+                                status = "导入 ${result.imported.size} 个站点：可运行 ${result.runnableCount} 个，待运行环境支持 ${result.pendingRuntimeCount} 个；无效 ${result.rejected.size} 个。"
                             }
                             .onFailure { error -> status = error.message ?: "远程配置导入失败" }
                     }
@@ -218,7 +219,7 @@ internal fun SettingsScreen() {
         Text("自动播放下一集", color = TextMain, fontSize = 12.sp)
         Text("已保存站点（${sites.size}）", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         if (sites.isEmpty()) {
-            Text("尚未导入站点。当前支持 type=1 的 MacCMS 风格 JSON API。", color = TextMuted, fontSize = 12.sp)
+            Text("尚未导入站点。已支持 MacCMS JSON API；JS / Spider / JAR 会识别并保存配置，运行环境仍在开发。", color = TextMuted, fontSize = 12.sp)
         } else {
             sites.forEach { site ->
                 Row(
@@ -227,10 +228,23 @@ internal fun SettingsScreen() {
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(site.name, color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            when (site.apiType) {
+                                "MACCMS_JSON" -> "MacCMS JSON · 可运行"
+                                "TVBOX_JS" -> "JavaScript API · 运行环境待实现"
+                                "TVBOX_SPIDER_JAR" -> "Spider/JAR · 安全运行环境待实现"
+                                else -> "暂不支持的站点类型"
+                            },
+                            color = Accent,
+                            fontSize = 10.sp
+                        )
                         Text(site.baseUrl, color = TextMuted, fontSize = 10.sp, maxLines = 2)
+                        val reason = runCatching { JSONObject(site.optionsJson).optString("unsupportedReason") }.getOrDefault("")
+                        if (reason.isNotBlank()) Text(reason, color = TextMuted, fontSize = 10.sp)
                     }
                     Checkbox(
                         checked = site.enabled,
+                        enabled = site.apiType == "MACCMS_JSON",
                         onCheckedChange = { enabled ->
                             scope.launch { repository.setEnabled(site.id, enabled) }
                         }
