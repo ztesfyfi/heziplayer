@@ -9,6 +9,7 @@ interface TvBoxProvider {
     val displayName: String
 
     suspend fun loadCategories(): List<TvBoxCategory>
+    suspend fun loadCategory(categoryId: String, page: Int = 1): List<TvBoxVod>
     suspend fun search(keyword: String): List<TvBoxVod>
     suspend fun loadDetail(vodId: String): TvBoxVodDetail
     suspend fun loadPlayUrl(flag: String, playId: String): TvBoxPlayResult
@@ -20,7 +21,8 @@ data class TvBoxVod(
     val id: String,
     val name: String,
     val poster: String? = null,
-    val remarks: String? = null
+    val remarks: String? = null,
+    val year: String? = null
 )
 
 data class TvBoxVodDetail(
@@ -28,6 +30,10 @@ data class TvBoxVodDetail(
     val name: String,
     val poster: String? = null,
     val content: String = "",
+    val year: String? = null,
+    val director: String? = null,
+    val actor: String? = null,
+    val genre: String? = null,
     val playSources: List<TvBoxPlaySource> = emptyList()
 )
 
