@@ -147,7 +147,8 @@ For a local release build, provide the same four values as Gradle properties or 
 - [x] M3U/M3U8 and TXT import.
 - [x] Xtream Codes playlist retrieval.
 - [x] XMLTV parsing and programme display.
-- [ ] Conservative automatic EPG channel matching and manual correction.
+- [x] Conservative automatic EPG channel matching (unique normalized names only; explicit IDs take precedence).
+- [ ] Manual EPG channel correction.
 - [ ] Scheduled playlist/EPG refresh, retry/backoff, and refresh status.
 - [ ] Full Xtream EPG support and real-provider compatibility tests.
 - [ ] Real-source end-to-end playback and long-running stability tests.
@@ -162,7 +163,8 @@ For a local release build, provide the same four values as Gradle properties or 
 ### P1 — Persistence, UI, and quality
 
 - [ ] Generate and commit the Room schema baseline; add migration tests.
-- [ ] Expand DAO/repository and DataStore failure-path tests.
+- [x] Expand Room DAO tests for TVBox sites, IPTV sources/EPG, and playback progress/history.
+- [ ] Expand repository and DataStore failure-path tests.
 - [ ] Complete Movies/Series real-data browsing workflows.
 - [ ] Validate TV D-pad focus restoration, Back behavior, tablet two-pane layouts, and multi-window transitions.
 - [ ] Add end-to-end import → browse → detail → playback regression coverage.
