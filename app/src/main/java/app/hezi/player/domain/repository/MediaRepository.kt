@@ -12,6 +12,7 @@ import app.hezi.player.domain.model.PlaybackUrl
 interface MediaRepository {
     suspend fun getHomeSections(): List<MediaSection>
     suspend fun getCategories(): List<MediaCategory>
+    suspend fun getCategoryItems(categoryId: String, page: Int = 1): List<MediaItem>
     suspend fun search(keyword: String): List<MediaItem>
     suspend fun getDetail(itemId: String): MediaDetail?
     suspend fun resolvePlaybackUrl(episodeId: String): PlaybackUrl

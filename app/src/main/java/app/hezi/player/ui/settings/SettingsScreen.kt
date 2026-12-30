@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hezi.player.data.tvbox.TvBoxConfigRepository
+import app.hezi.player.domain.playback.WebPlayerUrlTemplate
 import app.hezi.player.domain.model.MediaItem
 import app.hezi.player.domain.model.MediaDetail
 import app.hezi.player.domain.repository.MediaSection
@@ -94,6 +95,8 @@ internal fun SettingsScreen() {
     val scope = rememberCoroutineScope()
     var configUrl by rememberSaveable { mutableStateOf("") }
     var status by rememberSaveable { mutableStateOf("") }
+    var webPlayerTemplate by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(preferences.webPlayerUrlTemplate) { webPlayerTemplate = preferences.webPlayerUrlTemplate }
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -168,6 +171,20 @@ internal fun SettingsScreen() {
                 }
             }
         }
+
+        OutlinedTextField(
+            value = webPlayerTemplate,
+            onValueChange = { webPlayerTemplate = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("网页播放器 URL 模板") },
+            placeholder = { Text("https://player.example/?url={url}") }
+        )
+        Text("仅接受 HTTPS 页面；模板必须包含 {url}，播放地址会先进行 URL 编码。", color = TextMuted, fontSize = 11.sp)
+        Button(
+            onClick = { settingsViewModel.setWebPlayerUrlTemplate(webPlayerTemplate.trim()) },
+            enabled = webPlayerTemplate.isBlank() || WebPlayerUrlTemplate.isValid(webPlayerTemplate)
+        ) { Text("保存网页播放器模板") }
         Text("默认倍速", color = TextMuted, fontSize = 12.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f).forEach { speed ->
@@ -264,4 +281,5 @@ private fun SettingsCard(title: String, description: String) {
         Text("›", color = Accent, fontSize = 24.sp)
     }
 }
+
 

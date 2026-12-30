@@ -1,0 +1,117 @@
+package app.hezi.player.ui.iptv
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.hezi.player.data.iptv.IptvFormat
+import app.hezi.player.data.iptv.IptvSourceRepository
+import app.hezi.player.data.iptv.IptvSourceSummary
+import app.hezi.player.domain.error.AppErrorCategory
+import app.hezi.player.domain.error.AppErrorReporter
+import app.hezi.player.domain.model.IptvGroup
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+class IptvViewModel(
+    private val repository: IptvSourceRepository,
+    private val errorReporter: AppErrorReporter
+) : ViewModel() {
+    val sources: StateFlow<List<IptvSourceSummary>> = repository.observeSources().stateIn(
+        viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList()
+    )
+    private val mutableGroups = MutableStateFlow<List<IptvGroup>>(emptyList())
+    val groups: StateFlow<List<IptvGroup>> = mutableGroups.asStateFlow()
+    private val mutableSelectedSourceId = MutableStateFlow<String?>(null)
+    val selectedSourceId: StateFlow<String?> = mutableSelectedSourceId.asStateFlow()
+    private val mutableStatus = MutableStateFlow("")
+    val status: StateFlow<String> = mutableStatus.asStateFlow()
+
+    fun importPlaylist(name: String, format: IptvFormat, content: String) {
+        viewModelScope.launch {
+            try {
+                val imported = repository.importPlaylist(name, format, content)
+                mutableStatus.value = "已导入 " + imported.name + "：" + imported.groupCount +
+                    " 个分组，" + imported.channelCount + " 个频道"
+                selectSource(imported.id)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                mutableStatus.value = error.message ?: "IPTV 导入失败"
+                errorReporter.report(AppErrorCategory.PARSING, "IPTV 播放列表导入失败", error)
+            }
+        }
+    }
+
+    fun importFromUrl(name: String, address: String, format: IptvFormat) {
+        viewModelScope.launch {
+            try {
+                val imported = repository.importFromHttpsUrl(name, address, format)
+                mutableStatus.value = "已导入 " + imported.name + "：" + imported.groupCount +
+                    " 个分组，" + imported.channelCount + " 个频道"
+                selectSource(imported.id)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                mutableStatus.value = error.message ?: "远程 IPTV 导入失败"
+                errorReporter.report(AppErrorCategory.NETWORK, "远程 IPTV 导入失败", error)
+            }
+        }
+    }
+
+    fun selectSource(id: String) {
+        mutableSelectedSourceId.value = id
+        viewModelScope.launch {
+            try {
+                mutableGroups.value = repository.loadGroups(id)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                mutableGroups.value = emptyList()
+                mutableStatus.value = error.message ?: "读取 IPTV 频道失败"
+                errorReporter.report(AppErrorCategory.STORAGE, "读取 IPTV 数据源失败", error)
+            }
+        }
+    }
+
+    fun setEnabled(id: String, enabled: Boolean) {
+        viewModelScope.launch {
+            try {
+                repository.setEnabled(id, enabled)
+                if (!enabled && mutableSelectedSourceId.value == id) {
+                    mutableSelectedSourceId.value = null
+                    mutableGroups.value = emptyList()
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                mutableStatus.value = error.message ?: "更新 IPTV 数据源失败"
+            }
+        }
+    }
+
+    fun reportImportError(message: String) {
+        mutableStatus.value = message
+        errorReporter.report(AppErrorCategory.STORAGE, message)
+    }
+
+    fun remove(id: String) {
+        viewModelScope.launch {
+            try {
+                repository.remove(id)
+                if (mutableSelectedSourceId.value == id) {
+                    mutableSelectedSourceId.value = null
+                    mutableGroups.value = emptyList()
+                }
+                mutableStatus.value = "已删除 IPTV 数据源"
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                mutableStatus.value = error.message ?: "删除 IPTV 数据源失败"
+            }
+        }
+    }
+}

@@ -19,7 +19,7 @@ class MacCmsJsonTvBoxProvider(
 
     override suspend fun loadCategories(): List<TvBoxCategory> {
         val response = request(mapOf("ac" to "list"))
-        val categories = response.optJSONArray("class") ?: JSONArray()
+        val categories = MacCmsJsonResponse.array(response, "class")
         return buildList {
             for (index in 0 until categories.length()) {
                 val row = categories.optJSONObject(index) ?: continue
@@ -33,20 +33,20 @@ class MacCmsJsonTvBoxProvider(
     override suspend fun loadCategory(categoryId: String, page: Int): List<TvBoxVod> {
         require(categoryId.isNotBlank()) { "分类 ID 不能为空" }
         val response = request(mapOf("ac" to "list", "t" to categoryId, "pg" to page.coerceAtLeast(1).toString()))
-        return parseVodList(response.optJSONArray("list") ?: JSONArray())
+        return parseVodList(MacCmsJsonResponse.array(response, "list"))
     }
 
     override suspend fun search(keyword: String): List<TvBoxVod> {
         if (!config.searchable || keyword.isBlank()) return emptyList()
         val response = request(mapOf("ac" to "detail", "wd" to keyword.trim()))
-        return parseVodList(response.optJSONArray("list") ?: JSONArray())
+        return parseVodList(MacCmsJsonResponse.array(response, "list"))
     }
 
     override suspend fun loadDetail(vodId: String): TvBoxVodDetail {
         require(vodId.isNotBlank()) { "影片 ID 不能为空" }
         val response = request(mapOf("ac" to "detail", "ids" to vodId))
-        val rows = response.optJSONArray("list") ?: JSONArray()
-        val row = rows.optJSONObject(0) ?: throw TvBoxParseException("站点没有返回影片详情")
+        val row = MacCmsJsonResponse.firstObject(response, "list")
+            ?: throw TvBoxParseException("站点没有返回影片详情")
         val id = row.optString("vod_id", vodId)
         val title = row.optString("vod_name").ifBlank { "未命名内容" }
         val sources = parsePlaySources(

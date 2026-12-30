@@ -55,9 +55,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.koin.androidx.compose.koinViewModel
 import app.hezi.player.data.tvbox.TvBoxConfigRepository
 import app.hezi.player.domain.model.MediaItem
+import app.hezi.player.domain.model.MediaKind
 import app.hezi.player.domain.model.MediaDetail
 import app.hezi.player.domain.repository.MediaSection
 import app.hezi.player.ui.navigation.Destination
@@ -76,7 +80,6 @@ import app.hezi.player.ui.settings.SettingsViewModel
 import app.hezi.player.ui.settings.SettingsScreen
 import app.hezi.player.ui.library.LibraryViewModel
 import app.hezi.player.ui.state.MediaScreenState
-import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -142,7 +145,7 @@ private fun MediaSectionRow(section: MediaSection, onOpenDetail: (String) -> Uni
 }
 
 @Composable
-private fun MediaItemCard(item: MediaItem, onClick: () -> Unit) {
+internal fun MediaItemCard(item: MediaItem, onClick: () -> Unit) {
     var focused by rememberSaveable(item.id) { mutableStateOf(false) }
     Column(
         Modifier.width(142.dp)
@@ -158,7 +161,16 @@ private fun MediaItemCard(item: MediaItem, onClick: () -> Unit) {
                 .background(Brush.verticalGradient(listOf(Color(0xFF343D4E), Color(0xFF171B24)))),
             contentAlignment = Alignment.Center
         ) {
-            Text("HEZI", color = Color.White.copy(alpha = 0.55f), fontSize = 20.sp, fontWeight = FontWeight.Black)
+            if (!item.posterUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = item.posterUrl,
+                    contentDescription = item.title,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Text("HEZI", color = Color.White.copy(alpha = 0.55f), fontSize = 20.sp, fontWeight = FontWeight.Black)
+            }
         }
         Spacer(Modifier.height(8.dp))
         Text(item.title, color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -172,21 +184,55 @@ private fun MediaItemCard(item: MediaItem, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun BrowseScreen(title: String, description: String, onOpenDetail: (String) -> Unit) {
-    Text(description, color = TextMuted, fontSize = 13.sp)
-    Spacer(Modifier.height(20.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("推荐", "最新", "评分", "分类").forEach { FilterPill(it) }
-    }
-    Spacer(Modifier.height(24.dp))
-    EmptyState(
-        title = "${title}内容等待接入",
-        message = "此页面将展示 TVBox 站点返回的分类、影片列表和筛选条件。解析逻辑放在数据层，界面不直接处理源格式。",
-        action = "查看示例详情",
-        onAction = { onOpenDetail("TVBox 内容详情示例") }
-    )
-}
+internal fun BrowseScreen(
+    title: String,
+    description: String,
+    kind: MediaKind,
+    onOpenDetail: (String) -> Unit
+) {
+    val viewModel: BrowseViewModel = koinViewModel()
+    val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val items by viewModel.items.collectAsStateWithLifecycle()
+    val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
+    val hasMore by viewModel.hasMore.collectAsStateWithLifecycle()
+    LaunchedEffect(kind) { viewModel.load(kind) }
 
+    Text(description, color = TextMuted, fontSize = 13.sp)
+    Spacer(Modifier.height(16.dp))
+    when (val current = categories) {
+        MediaScreenState.Loading -> Text("正在读取分类…", color = TextMuted, fontSize = 12.sp)
+        MediaScreenState.Empty -> EmptyState("暂无" + title + "分类", "请检查已启用的 TVBox 数据源是否提供了对应分类。")
+        is MediaScreenState.Error -> EmptyState("分类加载失败", current.message, action = "重新加载", onAction = { viewModel.load(kind) })
+        is MediaScreenState.Content -> Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            current.value.forEach { category ->
+                Button(onClick = { viewModel.selectCategory(category.id) }) {
+                    Text(if (selectedCategory == category.id) "✓ " + category.name else category.name)
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(18.dp))
+    when (val current = items) {
+        MediaScreenState.Loading -> EmptyState("正在加载" + title, "正在读取所选分类的影片列表。")
+        MediaScreenState.Empty -> EmptyState("这个分类暂时没有内容", "可以切换其他分类，或检查数据源。")
+        is MediaScreenState.Error -> EmptyState("内容加载失败", current.message)
+        is MediaScreenState.Content -> {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                current.value.forEach { item -> MediaItemCard(item) { onOpenDetail(item.id) } }
+            }
+            if (hasMore) {
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = viewModel::loadNextPage) { Text("加载下一页") }
+            }
+        }
+    }
+}
 
 @Composable
 private fun FilterPill(label: String) {

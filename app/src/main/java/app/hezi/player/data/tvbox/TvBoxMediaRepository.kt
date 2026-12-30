@@ -6,6 +6,7 @@ import app.hezi.player.domain.model.Episode
 import app.hezi.player.domain.model.MediaCategory
 import app.hezi.player.domain.model.MediaDetail
 import app.hezi.player.domain.model.MediaItem
+import app.hezi.player.domain.model.MediaKind
 import app.hezi.player.domain.model.MediaId
 import app.hezi.player.domain.model.EpisodePlaybackId
 import app.hezi.player.domain.model.PlaySource
@@ -49,13 +50,23 @@ class TvBoxMediaRepository(
                 provider.loadCategories().map { category ->
                     MediaCategory(
                         id = mediaId(provider.providerId, category.id),
-                        name = "${provider.displayName} · ${category.name}"
+                        name = "${provider.displayName} · ${category.name}",
+                        kind = classifyTvBoxCategory(category.name)
                     )
                 }
             }.onFailure { report(it, "读取站点分类失败：${provider.displayName}") }.getOrDefault(emptyList())
         }
     }
 
+    override suspend fun getCategoryItems(categoryId: String, page: Int): List<MediaItem> {
+        val identity = MediaId.parse(categoryId) ?: return emptyList()
+        val provider = providerFactory.createEnabled().firstOrNull { it.providerId == identity.providerId }
+            ?: return emptyList()
+        val category = provider.loadCategories().firstOrNull { it.id == identity.contentId } ?: return emptyList()
+        val kind = classifyTvBoxCategory(category.name)
+        return provider.loadCategory(identity.contentId, page.coerceAtLeast(1))
+            .map { it.toDomain(provider.providerId, kind) }
+    }
     override suspend fun search(keyword: String): List<MediaItem> {
         if (keyword.isBlank()) return emptyList()
         val providers = providerFactory.createEnabled()
@@ -125,12 +136,13 @@ class TvBoxMediaRepository(
         }.onFailure { report(it, "解析播放地址失败") }.getOrThrow()
     }
 
-    private fun TvBoxVod.toDomain(providerId: String) = MediaItem(
+    private fun TvBoxVod.toDomain(providerId: String, kind: MediaKind = MediaKind.MOVIE) = MediaItem(
         id = mediaId(providerId, id),
         title = name,
         posterUrl = poster,
         subtitle = remarks.orEmpty(),
-        year = year.orEmpty()
+        year = year.orEmpty(),
+        kind = kind
     )
 
     private fun mediaId(providerId: String, contentId: String): String =

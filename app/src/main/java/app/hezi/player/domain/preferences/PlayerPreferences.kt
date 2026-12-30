@@ -9,7 +9,8 @@ data class PlayerPreferences(
     val subtitlesEnabled: Boolean = true,
     val subtitleScale: Float = 1.0f,
     val rememberPlaybackPosition: Boolean = true,
-    val autoPlayNextEpisode: Boolean = true
+    val autoPlayNextEpisode: Boolean = true,
+    val webPlayerUrlTemplate: String = ""
 )
 
 interface PlayerPreferencesRepository {

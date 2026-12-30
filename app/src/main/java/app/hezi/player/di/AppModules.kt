@@ -4,6 +4,8 @@ import androidx.room.Room
 import app.hezi.player.data.error.DefaultAppErrorReporter
 import app.hezi.player.data.local.HeziDatabase
 import app.hezi.player.data.local.RoomLocalMediaStore
+import app.hezi.player.data.iptv.IptvPlaylistParser
+import app.hezi.player.data.iptv.IptvSourceRepository
 import app.hezi.player.data.preferences.DataStorePlayerPreferencesRepository
 import app.hezi.player.data.playback.Media3PlaybackCoordinator
 import app.hezi.player.data.tvbox.TvBoxConfigRepository
@@ -16,6 +18,8 @@ import app.hezi.player.domain.repository.MediaRepository
 import app.hezi.player.domain.preferences.PlayerPreferencesRepository
 import app.hezi.player.domain.playback.PlaybackCoordinator
 import app.hezi.player.ui.home.HomeViewModel
+import app.hezi.player.ui.home.BrowseViewModel
+import app.hezi.player.ui.iptv.IptvViewModel
 import app.hezi.player.ui.detail.DetailViewModel
 import app.hezi.player.ui.search.SearchViewModel
 import app.hezi.player.ui.library.LibraryViewModel
@@ -30,7 +34,7 @@ val appModule = module {
             androidContext(),
             HeziDatabase::class.java,
             "hezi-player.db"
-        ).build()
+        ).addMigrations(HeziDatabase.MIGRATION_1_2).build()
     }
     single<LocalMediaStore> { RoomLocalMediaStore(get()) }
     single<PlayerPreferencesRepository> {
@@ -40,10 +44,14 @@ val appModule = module {
     single { Media3PlaybackCoordinator(androidContext(), get()) }
     single<PlaybackCoordinator> { get<Media3PlaybackCoordinator>() }
     single { TvBoxJsonConfigParser() }
+    single { IptvPlaylistParser() }
+    single { IptvSourceRepository(get(), get()) }
     single { TvBoxConfigRepository(get(), get()) }
     single { TvBoxProviderFactory(get()) }
     single<MediaRepository> { TvBoxMediaRepository(get(), get()) }
     viewModel { HomeViewModel(get(), get()) }
+    viewModel { BrowseViewModel(get(), get()) }
+    viewModel { IptvViewModel(get(), get()) }
     viewModel { DetailViewModel(get(), get(), get()) }
     viewModel { SearchViewModel(get(), get()) }
     viewModel { LibraryViewModel(get(), get()) }
