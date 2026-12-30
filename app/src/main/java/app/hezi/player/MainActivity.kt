@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hezi.player.domain.model.MediaItem
+import app.hezi.player.domain.model.MediaDetail
 import app.hezi.player.domain.repository.MediaSection
 import app.hezi.player.ui.home.HomeViewModel
 import app.hezi.player.ui.search.SearchViewModel
@@ -105,7 +106,7 @@ private fun HeziPlayerApp(activity: ComponentActivity) {
         else -> 28.dp
     }
     var destinationName by rememberSaveable { mutableStateOf(Destination.HOME.name) }
-    var selectedTitle by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedItemId by rememberSaveable { mutableStateOf<String?>(null) }
     var searchText by rememberSaveable { mutableStateOf("") }
     val destination = Destination.valueOf(destinationName)
 
@@ -486,34 +487,45 @@ private fun SettingsCard(title: String, description: String) {
 }
 
 @Composable
-private fun DetailScreen(title: String, twoPane: Boolean, onBack: () -> Unit) {
+private fun DetailScreen(itemId: String, twoPane: Boolean, onBack: () -> Unit) {
+    val viewModel: app.hezi.player.ui.detail.DetailViewModel = koinViewModel()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(itemId) { viewModel.load(itemId) }
+
     Text("‹  返回", color = Accent, modifier = Modifier.clickable(onClick = onBack).focusable())
     Spacer(Modifier.height(18.dp))
+    when (val current = state) {
+        MediaScreenState.Loading -> EmptyState("正在加载详情", "正在读取影片元数据和播放线路。")
+        MediaScreenState.Empty -> EmptyState("没有找到影片详情", "该内容可能已从站点移除，或所属站点已停用。")
+        is MediaScreenState.Error -> EmptyState("详情加载失败", current.message)
+        is MediaScreenState.Content -> DetailContent(current.value, twoPane)
+    }
+}
+
+@Composable
+private fun DetailContent(detail: MediaDetail, twoPane: Boolean) {
     if (twoPane) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(28.dp)
-        ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             Column(Modifier.weight(1f)) {
-                DetailHero(title)
+                DetailHero(detail.media.title)
                 Spacer(Modifier.height(18.dp))
-                DetailMetadata()
+                DetailMetadata(detail)
             }
             Column(Modifier.weight(1f)) {
-                DetailOverview()
+                DetailOverview(detail)
                 Spacer(Modifier.height(24.dp))
-                DetailPlayback()
+                DetailSources(detail)
             }
         }
     } else {
         Column {
-            DetailHero(title)
+            DetailHero(detail.media.title)
             Spacer(Modifier.height(18.dp))
-            DetailMetadata()
+            DetailMetadata(detail)
             Spacer(Modifier.height(22.dp))
-            DetailOverview()
+            DetailOverview(detail)
             Spacer(Modifier.height(22.dp))
-            DetailPlayback()
+            DetailSources(detail)
         }
     }
 }
@@ -530,36 +542,53 @@ private fun DetailHero(title: String) {
 }
 
 @Composable
-private fun DetailMetadata() {
+private fun DetailMetadata(detail: MediaDetail) {
     Text("影片详情", color = TextMain, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+    val metadata = buildList {
+        detail.media.year.takeIf(String::isNotBlank)?.let(::add)
+        detail.genres.takeIf(List<String>::isNotEmpty)?.joinToString(" / ")?.let(::add)
+        detail.directors.takeIf(List<String>::isNotEmpty)?.joinToString("、")?.let { add("导演：$it") }
+        detail.actors.takeIf(List<String>::isNotEmpty)?.joinToString("、")?.let { add("主演：$it") }
+    }
     Spacer(Modifier.height(8.dp))
-    Text("年份 · 类型 · 评分 · 来源站点", color = TextMuted, fontSize = 12.sp)
+    Text(metadata.joinToString(" · ").ifBlank { "暂无更多元数据" }, color = TextMuted, fontSize = 12.sp)
 }
 
 @Composable
-private fun DetailOverview() {
+private fun DetailOverview(detail: MediaDetail) {
     Text("内容简介", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(6.dp))
     Text(
-        "影片简介、演职员和其他元数据由 TVBox 站点详情接口提供。不同站点的数据会先统一映射，再由此页面展示。",
+        detail.media.overview.ifBlank { "该站点没有提供内容简介。" },
         color = TextMuted, fontSize = 13.sp, lineHeight = 21.sp
     )
 }
 
 @Composable
-private fun DetailPlayback() {
-    Text("播放线路", color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+private fun DetailSources(detail: MediaDetail) {
+    Text("播放线路与选集", color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(10.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterPill("线路 1")
-        FilterPill("线路 2")
-        FilterPill("线路 3")
+    if (detail.playSources.isEmpty()) {
+        Text("站点尚未提供播放线路。", color = TextMuted, fontSize = 12.sp)
+    } else {
+        detail.playSources.forEach { source ->
+            Column(
+                Modifier.fillMaxWidth().padding(bottom = 12.dp)
+                    .background(SurfaceBg, RoundedCornerShape(12.dp)).padding(14.dp)
+            ) {
+                Text(source.name, color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    source.episodes.joinToString("  ·  ") { it.title },
+                    color = TextMuted,
+                    fontSize = 12.sp,
+                    lineHeight = 20.sp
+                )
+            }
+        }
     }
-    Spacer(Modifier.height(20.dp))
-    Text("选集", color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-    Spacer(Modifier.height(10.dp))
-    Text("剧集列表将在 TVBox 详情与播放源接口接入后显示。", color = TextMuted, fontSize = 12.sp)
 }
+
 @Composable
 private fun FilterPill(label: String) {
     Box(
