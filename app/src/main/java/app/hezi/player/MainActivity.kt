@@ -110,24 +110,24 @@ private fun HeziPlayerApp(activity: ComponentActivity) {
     var searchText by rememberSaveable { mutableStateOf("") }
     val destination = Destination.valueOf(destinationName)
 
-    BackHandler(enabled = selectedTitle != null) { selectedTitle = null }
+    BackHandler(enabled = selectedItemId != null) { selectedItemId = null }
 
     Surface(modifier = Modifier.fillMaxSize(), color = AppBg) {
         if (useRail) {
             Row(Modifier.fillMaxSize()) {
                 NavigationRail(
                     selected = destination,
-                    onSelect = { destinationName = it.name; selectedTitle = null }
+                    onSelect = { destinationName = it.name; selectedItemId = null }
                 )
                 Column(
                     Modifier.weight(1f).fillMaxSize()
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = contentHorizontalPadding, vertical = 28.dp)
                 ) {
-                    if (selectedTitle != null) {
-                        DetailScreen(selectedTitle!!, twoPane = expanded || television, onBack = { selectedTitle = null })
+                    if (selectedItemId != null) {
+                        DetailScreen(selectedItemId!!, twoPane = expanded || television, onBack = { selectedItemId = null })
                     } else {
-                        DestinationScreen(destination, searchText, { searchText = it }, { selectedTitle = it })
+                        DestinationScreen(destination, searchText, { searchText = it }, { selectedItemId = it })
                     }
                 }
             }
@@ -138,15 +138,15 @@ private fun HeziPlayerApp(activity: ComponentActivity) {
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 20.dp, vertical = 22.dp)
                 ) {
-                    if (selectedTitle != null) {
-                        DetailScreen(selectedTitle!!, twoPane = false, onBack = { selectedTitle = null })
+                    if (selectedItemId != null) {
+                        DetailScreen(selectedItemId!!, twoPane = false, onBack = { selectedItemId = null })
                     } else {
-                        DestinationScreen(destination, searchText, { searchText = it }, { selectedTitle = it })
+                        DestinationScreen(destination, searchText, { searchText = it }, { selectedItemId = it })
                     }
                 }
                 BottomNavigation(destination) {
                     destinationName = it.name
-                    selectedTitle = null
+                    selectedItemId = null
                 }
             }
         }
