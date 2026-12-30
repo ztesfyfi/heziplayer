@@ -30,15 +30,15 @@ data class NetworkTextResponse(
 )
 
 interface NetworkTextClient {
-    override suspend fun getTextResponse(
+    suspend fun getTextResponse(
         address: String,
         maxBytes: Int,
-        readTimeoutMs: Int?,
-        accept: String,
-        userAgent: String,
-        accessPolicy: NetworkAccessPolicy,
-        requestHeaders: Map<String, String>,
-        acceptedStatusCodes: Set<Int>
+        readTimeoutMs: Int? = null,
+        accept: String = "*/*",
+        userAgent: String = "HeziPlayer/0.1",
+        accessPolicy: NetworkAccessPolicy = NetworkAccessPolicy.PUBLIC_ONLY,
+        requestHeaders: Map<String, String> = emptyMap(),
+        acceptedStatusCodes: Set<Int> = setOf(200)
     ): NetworkTextResponse
 }
 
@@ -61,10 +61,10 @@ class NetworkClient(
     suspend fun getText(
         address: String,
         maxBytes: Int,
-        readTimeoutMs: Int?,
-        accept: String,
-        userAgent: String,
-        accessPolicy: NetworkAccessPolicy
+        readTimeoutMs: Int? = null,
+        accept: String = "*/*",
+        userAgent: String = "HeziPlayer/0.1",
+        accessPolicy: NetworkAccessPolicy = NetworkAccessPolicy.PUBLIC_ONLY
     ): String {
         val response = getTextResponse(
             address = address,
@@ -83,13 +83,12 @@ class NetworkClient(
     override suspend fun getTextResponse(
         address: String,
         maxBytes: Int,
-        readTimeoutMs: Int? = null,
-        accept: String = "*/*",
-        userAgent: String = "HeziPlayer/0.1",
-        accessPolicy: NetworkAccessPolicy = NetworkAccessPolicy.PUBLIC_ONLY,
+        readTimeoutMs: Int?,
+        accept: String,
+        userAgent: String,
+        accessPolicy: NetworkAccessPolicy,
         requestHeaders: Map<String, String>,
-        acceptedStatusCodes: Set<Int>
-    ): NetworkTextResponse {
+        acceptedStatusCodes: Set<Int>    ): NetworkTextResponse {
         require(maxBytes > 0) { "maxBytes must be positive" }
         val uri = runCatching { URI(address) }.getOrNull()
         require(
