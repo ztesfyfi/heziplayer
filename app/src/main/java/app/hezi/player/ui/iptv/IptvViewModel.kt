@@ -3,6 +3,7 @@ package app.hezi.player.ui.iptv
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.hezi.player.data.iptv.IptvFormat
+import app.hezi.player.data.iptv.EpgChannelMatcher
 import app.hezi.player.data.iptv.IptvSourceRepository
 import app.hezi.player.data.iptv.IptvSourceSummary
 import app.hezi.player.data.iptv.EpgGuide
@@ -91,7 +92,10 @@ class IptvViewModel(
             // EPG is optional: a damaged guide must never hide a successfully loaded playlist.
             try {
                 val guide = repository.loadEpg(id)
-                if (mutableSelectedSourceId.value == id) mutableEpgGuide.value = guide
+                if (mutableSelectedSourceId.value == id) {
+                    mutableEpgGuide.value = guide
+                    mutableGroups.value = EpgChannelMatcher.attachMissingIds(mutableGroups.value, guide.channelNames)
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
@@ -125,6 +129,7 @@ class IptvViewModel(
                 val guide = repository.importEpgFromHttpsUrl(sourceId, address)
                 if (mutableSelectedSourceId.value == sourceId) {
                     mutableEpgGuide.value = guide
+                    mutableGroups.value = EpgChannelMatcher.attachMissingIds(mutableGroups.value, guide.channelNames)
                     mutableStatus.value = "EPG 节目单导入成功"
                 }
             } catch (error: CancellationException) {
