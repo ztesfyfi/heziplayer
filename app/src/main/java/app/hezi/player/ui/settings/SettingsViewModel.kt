@@ -29,6 +29,7 @@ class SettingsViewModel(
     fun setSubtitleScale(value: Float) = update { copy(subtitleScale = value) }
     fun setRememberPlayback(value: Boolean) = update { copy(rememberPlaybackPosition = value) }
     fun setAutoPlayNext(value: Boolean) = update { copy(autoPlayNextEpisode = value) }
+    fun setWebPlayerUrlTemplate(value: String) = update { copy(webPlayerUrlTemplate = value) }
 
     private fun update(transform: PlayerPreferences.() -> PlayerPreferences) {
         viewModelScope.launch {
