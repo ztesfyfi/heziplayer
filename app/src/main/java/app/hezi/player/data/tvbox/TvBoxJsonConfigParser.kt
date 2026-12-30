@@ -1,14 +1,15 @@
 package app.hezi.player.data.tvbox
 
 import java.net.URI
-import org.json.JSONObject
 import java.security.MessageDigest
+import org.json.JSONObject
 
 class TvBoxJsonConfigParser {
     fun parse(json: String): TvBoxConfigImportResult {
         val root = runCatching { JSONObject(json) }
             .getOrElse { throw IllegalArgumentException("配置不是有效的 JSON 对象", it) }
         val sites = root.optJSONArray("sites")
+            ?: root.optJSONObject("data")?.optJSONArray("sites")
             ?: throw IllegalArgumentException("配置中没有 sites 数组")
 
         val imported = mutableListOf<TvBoxSiteConfig>()
@@ -42,9 +43,9 @@ class TvBoxJsonConfigParser {
                         name = name,
                         api = api,
                         type = type,
-                        searchable = site.optBoolean("searchable", true),
-                        quickSearch = site.optBoolean("quickSearch", true),
-                        enabled = site.optBoolean("enabled", true) && runtime == TvBoxRuntimeKind.MACCMS_JSON,
+                        searchable = site.flag("searchable", true),
+                        quickSearch = site.flag("quickSearch", true),
+                        enabled = site.flag("enabled", true) && runtime == TvBoxRuntimeKind.MACCMS_JSON,
                         runtimeKind = runtime,
                         ext = ext,
                         jar = jar,
@@ -62,6 +63,20 @@ class TvBoxJsonConfigParser {
             throw IllegalArgumentException(rejected.firstOrNull() ?: "配置中没有可识别的站点")
         }
         return TvBoxConfigImportResult(imported.distinctBy { it.id }, rejected)
+    }
+
+    private fun JSONObject.flag(key: String, default: Boolean): Boolean {
+        if (!has(key) || isNull(key)) return default
+        return when (val value = opt(key)) {
+            is Boolean -> value
+            is Number -> value.toInt() != 0
+            is String -> when (value.trim().lowercase()) {
+                "1", "true", "yes", "on" -> true
+                "0", "false", "no", "off", "" -> false
+                else -> default
+            }
+            else -> default
+        }
     }
 
     private fun classify(type: Int, api: String, jar: String?): TvBoxRuntimeKind {
