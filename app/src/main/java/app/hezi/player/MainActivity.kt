@@ -33,6 +33,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -48,6 +49,13 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.hezi.player.domain.model.MediaItem
+import app.hezi.player.domain.repository.MediaSection
+import app.hezi.player.ui.home.HomeViewModel
+import app.hezi.player.ui.search.SearchViewModel
+import app.hezi.player.ui.state.MediaScreenState
+import org.koin.androidx.compose.koinViewModel
 
 private val AppBg = Color(0xFF090B10)
 private val SurfaceBg = Color(0xFF151923)
@@ -248,6 +256,9 @@ private fun DestinationScreen(
 
 @Composable
 private fun HomeScreen(onOpenDetail: (String) -> Unit) {
+    val viewModel: HomeViewModel = koinViewModel()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
     Box(
         Modifier.fillMaxWidth().height(250.dp)
             .clip(RoundedCornerShape(22.dp))
@@ -258,16 +269,75 @@ private fun HomeScreen(onOpenDetail: (String) -> Unit) {
         Column {
             Text("YOUR CONTENT, ONE HOME", color = Accent, fontSize = 10.sp, letterSpacing = 2.sp)
             Spacer(Modifier.height(10.dp))
-            Text("发现下一部\n值得观看的作品", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Text("发现下一部\\n值得观看的作品", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
-            Text("内容由你配置的 TVBox 站点提供", color = Color(0xFFD0D1D4), fontSize = 12.sp)
+            Text("内容来自你导入并启用的 TVBox 站点", color = Color(0xFFD0D1D4), fontSize = 12.sp)
         }
     }
-    Spacer(Modifier.height(28.dp))
-    MediaRow("继续观看", "播放进度与历史记录将在接入数据层后显示", onOpenDetail)
-    MediaRow("最近更新", "来自已启用影视站点", onOpenDetail)
-    MediaRow("为你推荐", "根据站点内容与本地观看记录整理", onOpenDetail)
-    MediaRow("热门电影", "聚合不同 TVBox 站点的分类结果", onOpenDetail)
+    Spacer(Modifier.height(24.dp))
+    when (val current = state) {
+        MediaScreenState.Loading -> EmptyState("正在加载内容", "正在读取已启用站点的分类和内容。")
+        MediaScreenState.Empty -> EmptyState(
+            "还没有可用内容源",
+            "请先在数据源管理中导入 TVBox JSON 配置，并启用至少一个 type=1 JSON API 站点。"
+        )
+        is MediaScreenState.Error -> EmptyState(
+            "内容加载失败",
+            current.message,
+            action = "重新加载",
+            onAction = viewModel::refresh
+        )
+        is MediaScreenState.Content -> current.value.forEach { section ->
+            MediaSectionRow(section, onOpenDetail)
+        }
+    }
+}
+
+@Composable
+private fun MediaSectionRow(section: MediaSection, onOpenDetail: (String) -> Unit) {
+    Column {
+        Text(section.title, color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(12.dp))
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            section.items.forEach { item ->
+                MediaItemCard(item) { onOpenDetail(item.id) }
+            }
+        }
+    }
+    Spacer(Modifier.height(26.dp))
+}
+
+@Composable
+private fun MediaItemCard(item: MediaItem, onClick: () -> Unit) {
+    var focused by rememberSaveable(item.id) { mutableStateOf(false) }
+    Column(
+        Modifier.width(142.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .graphicsLayer { val scale = if (focused) 1.05f else 1f; scaleX = scale; scaleY = scale }
+            .border(if (focused) 2.dp else 0.dp, if (focused) Accent else Color.Transparent, RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .focusable()
+    ) {
+        Box(
+            Modifier.fillMaxWidth().height(190.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFF343D4E), Color(0xFF171B24)))),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("HEZI", color = Color.White.copy(alpha = 0.55f), fontSize = 20.sp, fontWeight = FontWeight.Black)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(item.title, color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(
+            listOf(item.year, item.subtitle).filter(String::isNotBlank).joinToString(" · "),
+            color = TextMuted,
+            fontSize = 10.sp,
+            maxLines = 1
+        )
+    }
 }
 
 @Composable
@@ -336,6 +406,10 @@ private fun BrowseScreen(title: String, description: String, onOpenDetail: (Stri
 
 @Composable
 private fun SearchScreen(value: String, onValueChange: (String) -> Unit) {
+    val viewModel: SearchViewModel = koinViewModel()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(value) { viewModel.search(value) }
+
     Text("搜索已启用的 TVBox 站点，结果统一呈现。", color = TextMuted, fontSize = 13.sp)
     Spacer(Modifier.height(16.dp))
     OutlinedTextField(
@@ -347,10 +421,34 @@ private fun SearchScreen(value: String, onValueChange: (String) -> Unit) {
         placeholder = { Text("输入片名或关键词") }
     )
     Spacer(Modifier.height(18.dp))
-    EmptyState(
-        title = if (value.isBlank()) "搜索影视内容" else "等待搜索服务接入",
-        message = if (value.isBlank()) "搜索时由 TVBox 站点适配器并发查询，再合并去重结果。" else "关键词：$value\n接入 TVBox 搜索适配器后，这里会显示跨站点搜索结果。"
-    )
+    when (val current = state) {
+        MediaScreenState.Loading -> EmptyState("正在搜索", "正在查询已启用的站点。")
+        MediaScreenState.Empty -> EmptyState(
+            if (value.isBlank()) "搜索影视内容" else "没有找到结果",
+            if (value.isBlank()) "输入关键词后，将并发查询已启用的 TVBox 站点。" else "尝试更换关键词，或检查站点是否支持搜索。"
+        )
+        is MediaScreenState.Error -> EmptyState("搜索失败", current.message)
+        is MediaScreenState.Content -> {
+            current.value.forEach { item ->
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 6.dp)
+                        .background(SurfaceBg, RoundedCornerShape(12.dp))
+                        .clickable { /* Detail navigation is connected in the next UI pass. */ }
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(item.title, color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            listOf(item.year, item.subtitle).filter(String::isNotBlank).joinToString(" · "),
+                            color = TextMuted,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
