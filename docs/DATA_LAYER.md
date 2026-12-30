@@ -12,7 +12,7 @@ Room database: `hezi-player.db`, schema version 1.
 | `watch_progress` | Resume position and watch history | `stableId` |
 | `tvbox_sites` | Imported TVBox site definitions and enable/order state | `id` |
 
-Domain-facing access is through `LocalMediaStore`; UI/domain code does not depend on Room entities or DAOs. Room schema export is configured for future migration review. Destructive migration fallback is intentionally not enabled.
+Domain-facing access is through `LocalMediaStore`; UI/domain code does not depend on Room entities or DAOs. Room schema export is configured at `app/schemas`. The export directory is tracked, but the generated version-1 JSON baseline still needs to be produced by KSP and committed. Destructive migration fallback is intentionally not enabled; see [Room migration policy](ROOM_MIGRATIONS.md).
 
 DataStore preferences are separate from the database and include default playback engine, playback speed, preferred quality, subtitle enabled/scale, resume behavior, and autoplay-next behavior.
 
@@ -46,17 +46,18 @@ Implemented in `data/tvbox`:
 
 This is a first JSON API adapter, not full TVBox compatibility. It does not yet execute TVBox JS, Spider JAR, custom scripts, or arbitrary site-specific parsers. A play ID is accepted only when it is already an HTTP(S) media URL. Non-direct parse identifiers return an explicit unsupported-parser error; the app must not treat those identifiers as playable URLs.
 
-The configuration import/export repository APIs exist, but a file picker, URL input screen, site-management screen, automatic refresh scheduler, and UI backup/restore flow are not yet connected.
+The Settings screen now connects the file picker, URL input, site enable/disable/delete, and JSON export/share flow. Automatic refresh scheduling and a dedicated restore workflow remain future work.
 
 ## Error reporting
 
-`AppErrorReporter` exposes a buffered event stream with NETWORK, SOURCE_CONFIG, PARSING, STORAGE, PLAYBACK, and UNKNOWN categories. TVBox network and JSON parsing failures are classified and reported. A global user-facing error center and per-screen error presentation still need to be wired.
+`AppErrorReporter` exposes a buffered event stream with NETWORK, SOURCE_CONFIG, PARSING, STORAGE, PLAYBACK, and UNKNOWN categories. TVBox network and JSON parsing failures are classified and reported. A global user-facing error center is still missing; the event stream is not yet collected by the app shell. Some settings operations currently show local status text.
 
 ## Not implemented yet
 
-- Main screens are not yet driven by `TvBoxMediaRepository` or `FakeMediaRepository`.
-- Favorites/history/continue-watching UI is not connected to `LocalMediaStore`.
-- Player preference controls are not connected to DataStore.
+- Movies/Series browse destinations are still scaffolding; Home, Search and Detail use the TVBox-backed repository.
+- Library uses Room favorites and continue-watching data.
+- Settings connects playback preference controls to DataStore.
 - Media3 engine, dedicated WebView playback surface, and playback coordinator implementation are pending.
 - IPTV playlist parsing, Xtream Codes, XMLTV EPG, and live channel UI are pending.
+- Poster image loading/caching is not implemented; cards still use text/placeholder artwork.
 - No real-source end-to-end or physical-device validation is claimed by this data-layer milestone.
