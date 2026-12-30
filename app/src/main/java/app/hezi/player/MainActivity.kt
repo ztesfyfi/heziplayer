@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,22 +74,6 @@ private enum class Destination(val label: String, val symbol: String) {
     SETTINGS("设置", "⚙")
 }
 
-private data class Showcase(
-    val title: String,
-    val subtitle: String,
-    val tone: Color
-)
-
-class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(9, 11, 16)
-        window.navigationBarColor = android.graphics.Color.rgb(9, 11, 16)
-        setContent { MaterialTheme(colorScheme = darkColorScheme(
-            primary = Accent, background = AppBg, surface = SurfaceBg, onBackground = TextMain, onSurface = TextMain
-        )) { HeziPlayerApp(this@MainActivity) } }
-    }
-}
 
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
@@ -271,7 +254,7 @@ private fun HomeScreen(onOpenDetail: (String) -> Unit) {
         Column {
             Text("YOUR CONTENT, ONE HOME", color = Accent, fontSize = 10.sp, letterSpacing = 2.sp)
             Spacer(Modifier.height(10.dp))
-            Text("发现下一部\\n值得观看的作品", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Text("发现下一部\n值得观看的作品", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
             Text("内容来自你导入并启用的 TVBox 站点", color = Color(0xFFD0D1D4), fontSize = 12.sp)
         }
