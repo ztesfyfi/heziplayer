@@ -187,3 +187,18 @@ internal fun BrowseScreen(title: String, description: String, onOpenDetail: (Str
     )
 }
 
+
+@Composable
+private fun FilterPill(label: String) {
+    Surface(
+        color = SurfaceAlt,
+        shape = RoundedCornerShape(50)
+    ) {
+        Text(
+            text = label,
+            color = TextMuted,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+        )
+    }
+}
