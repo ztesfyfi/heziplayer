@@ -2,6 +2,7 @@ package app.hezi.player
 
 import android.content.res.Configuration
 import android.os.Bundle
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -23,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -35,6 +37,8 @@ import app.hezi.player.domain.model.IptvChannel
 import app.hezi.player.domain.model.MediaId
 import app.hezi.player.domain.model.MediaKind
 import app.hezi.player.domain.model.PlaybackUrl
+import app.hezi.player.domain.preferences.PlayerPreferences
+import app.hezi.player.domain.preferences.PlayerPreferencesRepository
 import app.hezi.player.ui.components.EmptyState
 import app.hezi.player.ui.detail.DetailScreen
 import app.hezi.player.ui.home.BrowseScreen
@@ -91,15 +95,34 @@ private fun HeziPlayerApp(activity: ComponentActivity) {
     var searchText by rememberSaveable { mutableStateOf("") }
     val destination = Destination.valueOf(destinationName)
     val errorReporter: AppErrorReporter = koinInject()
+    val preferencesRepository: PlayerPreferencesRepository = koinInject()
+    val playerPreferences by preferencesRepository.preferences.collectAsStateWithLifecycle(initialValue = PlayerPreferences())
     val snackbarHostState = remember { SnackbarHostState() }
+
+    fun createPlaybackSession(
+        mediaStableId: String,
+        title: String,
+        posterUrl: String?,
+        episodeId: String,
+        episodeTitle: String,
+        playbackUrl: PlaybackUrl
+    ): PlaybackSession {
+        val template = playerPreferences.webPlayerUrlTemplate
+        val webPageUrl = if (playerPreferences.defaultEngine == "WEBVIEW" && template.isNotBlank()) {
+            template.replace("{url}", Uri.encode(playbackUrl.url))
+        } else null
+        return PlaybackSession(mediaStableId, title, posterUrl, episodeId, episodeTitle, playbackUrl, webPageUrl)
+    }
+
     val openIptvChannel: (IptvChannel) -> Unit = { channel ->
-        playbackSession = PlaybackSession(
-            mediaStableId = MediaId("iptv", channel.id).encoded,
-            title = channel.name,
-            posterUrl = channel.logoUrl,
-            episodeId = channel.id,
-            episodeTitle = "直播",
-            playbackUrl = PlaybackUrl(channel.streamUrl, channel.headers)
+        val playbackUrl = PlaybackUrl(channel.streamUrl, channel.headers)
+        playbackSession = createPlaybackSession(
+            MediaId("iptv", channel.id).encoded,
+            channel.name,
+            channel.logoUrl,
+            channel.id,
+            "直播",
+            playbackUrl
         )
     }
 
@@ -138,13 +161,13 @@ private fun HeziPlayerApp(activity: ComponentActivity) {
                                 twoPane = layout.useTwoPaneDetail,
                                 onBack = { selectedItemId = null },
                                 onPlay = { playbackUrl, media, episode ->
-                                    playbackSession = PlaybackSession(
-                                        mediaStableId = media.id,
-                                        title = media.title,
-                                        posterUrl = media.posterUrl,
-                                        episodeId = episode.id,
-                                        episodeTitle = episode.title,
-                                        playbackUrl = playbackUrl
+                                    playbackSession = createPlaybackSession(
+                                        media.id,
+                                        media.title,
+                                        media.posterUrl,
+                                        episode.id,
+                                        episode.title,
+                                        playbackUrl
                                     )
                                 }
                             )
