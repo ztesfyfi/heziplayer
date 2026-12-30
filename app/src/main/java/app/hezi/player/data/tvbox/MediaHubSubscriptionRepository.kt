@@ -9,6 +9,13 @@ import app.hezi.player.data.network.NetworkAccessPolicy
 import app.hezi.player.data.network.NetworkTextClient
 import app.hezi.player.domain.local.SavedTvBoxSite
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.json.JSONObject
@@ -30,8 +37,14 @@ sealed interface SubscriptionRefreshResult {
 class MediaHubSubscriptionRepository(
     private val database: HeziDatabase,
     private val networkClient: NetworkTextClient,
-    private val parser: TvBoxJsonConfigParser
+    private val parser: TvBoxJsonConfigParser,
+    private val maxConcurrentRefreshes: Int = MAX_CONCURRENT_REFRESHES,
+    private val refreshTimeoutMs: Long = REFRESH_TIMEOUT_MS
 ) {
+    init {
+        require(maxConcurrentRefreshes > 0) { "maxConcurrentRefreshes must be positive" }
+        require(refreshTimeoutMs > 0) { "refreshTimeoutMs must be positive" }
+    }
     private val subscriptions get() = database.configSubscriptionDao()
     private val snapshots get() = database.configSnapshotDao()
     private val sites get() = database.tvBoxSiteDao()
@@ -70,12 +83,40 @@ class MediaHubSubscriptionRepository(
         }
     }
 
+    /**
+     * Refresh enabled subscriptions concurrently but with a strict upper bound.
+     * A slow or unavailable endpoint is isolated and cannot delay every other
+     * subscription indefinitely.
+     */
     suspend fun refreshEnabled(): Map<String, SubscriptionRefreshResult> {
-        val results = linkedMapOf<String, SubscriptionRefreshResult>()
-        subscriptions.getEnabled().forEach { subscription ->
-            results[subscription.id] = refresh(subscription.id)
+        val enabled = subscriptions.getEnabled()
+        if (enabled.isEmpty()) return emptyMap()
+        val semaphore = Semaphore(permits = maxConcurrentRefreshes)
+        return supervisorScope {
+            enabled.map { subscription ->
+                async {
+                    semaphore.withPermit {
+                        try {
+                            subscription.id to withTimeout(refreshTimeoutMs) {
+                                refresh(subscription.id)
+                            }
+                        } catch (_: TimeoutCancellationException) {
+                            // refresh() rethrows cancellation so the timeout can cancel its HTTP call.
+                            runCatching {
+                                subscriptions.markError(
+                                    id = subscription.id,
+                                    error = "timeout",
+                                    updatedAt = System.currentTimeMillis()
+                                )
+                            }
+                            subscription.id to SubscriptionRefreshResult.Failed(
+                                "订阅刷新超时，已保留上次成功配置"
+                            )
+                        }
+                    }
+                }
+            }.awaitAll().toMap()
         }
-        return results
     }
 
     suspend fun refresh(subscriptionId: String): SubscriptionRefreshResult {
@@ -257,6 +298,8 @@ class MediaHubSubscriptionRepository(
 
     private companion object {
         const val MAX_SUBSCRIPTION_BYTES = 8 * 1024 * 1024
+        const val MAX_CONCURRENT_REFRESHES = 3
+        const val REFRESH_TIMEOUT_MS = 25_000L
         const val MAX_SUBSCRIPTION_SITES = 500
         const val SUBSCRIPTION_READ_TIMEOUT_MS = 20_000
         const val SNAPSHOT_HISTORY_LIMIT = 5
