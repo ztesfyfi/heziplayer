@@ -30,10 +30,10 @@ class IptvViewModel(
     private val mutableStatus = MutableStateFlow("")
     val status: StateFlow<String> = mutableStatus.asStateFlow()
 
-    fun import(name: String, format: IptvFormat, content: String) {
+    fun importPlaylist(name: String, format: IptvFormat, content: String) {
         viewModelScope.launch {
             try {
-                val imported = repository.import(name, format, content)
+                val imported = repository.importPlaylist(name, format, content)
                 mutableStatus.value = "已导入 " + imported.name + "：" + imported.groupCount +
                     " 个分组，" + imported.channelCount + " 个频道"
                 selectSource(imported.id)
