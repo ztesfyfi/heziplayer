@@ -34,6 +34,8 @@ import app.hezi.player.domain.local.LocalMediaStore
 import app.hezi.player.domain.error.AppErrorCategory
 import app.hezi.player.domain.error.AppErrorReporter
 import app.hezi.player.domain.local.WatchProgress
+import app.hezi.player.domain.model.Episode
+import app.hezi.player.domain.repository.MediaRepository
 import app.hezi.player.domain.model.MediaId
 import app.hezi.player.domain.model.PlaybackUrl
 import app.hezi.player.domain.playback.PlaybackSource
@@ -54,7 +56,9 @@ data class PlaybackSession(
     val episodeId: String,
     val episodeTitle: String,
     val playbackUrl: PlaybackUrl,
-    val webPageUrl: String? = null
+    val webPageUrl: String? = null,
+    val episodes: List<Episode> = emptyList(),
+    val episodeIndex: Int = -1
 )
 
 @Composable
@@ -66,6 +70,9 @@ internal fun PlayerScreen(
         WebViewPlayerScreen(session.title, session.webPageUrl, onBack)
         return
     }
+    var activeSession by remember(session) { mutableStateOf(session) }
+    var handledEndEpisodeId by remember(session) { mutableStateOf<String?>(null) }
+    val mediaRepository: MediaRepository = koinInject()
     val coordinator: Media3PlaybackCoordinator = koinInject()
     val localStore: LocalMediaStore = koinInject()
     val errorReporter: AppErrorReporter = koinInject()
@@ -82,36 +89,36 @@ internal fun PlayerScreen(
         coordinator.setPreferredQuality(preferences.preferredQuality)
     }
 
-    LaunchedEffect(session) {
+    LaunchedEffect(activeSession) {
         val previous = try {
-            if (preferences.rememberPlaybackPosition) localStore.getProgress(session.mediaStableId) else null
+            if (preferences.rememberPlaybackPosition) localStore.getProgress(activeSession.mediaStableId) else null
         } catch (error: Throwable) {
             if (error is kotlinx.coroutines.CancellationException) throw error
             errorReporter.report(AppErrorCategory.STORAGE, "读取观看进度失败", error)
             null
         }
         val resumePosition = previous
-            ?.takeIf { it.episodeId == session.episodeId && !it.completed }
+            ?.takeIf { it.episodeId == activeSession.episodeId && !it.completed }
             ?.positionMs ?: 0L
-        coordinator.play(PlaybackSource.NativeStream(session.playbackUrl), resumePosition)
+        coordinator.play(PlaybackSource.NativeStream(activeSession.playbackUrl), resumePosition)
         coordinator.setPlaybackSpeed(preferences.playbackSpeed)
         coordinator.setSubtitlesEnabled(preferences.subtitlesEnabled)
         coordinator.setPreferredQuality(preferences.preferredQuality)
 
         suspend fun persist(positionMs: Long, durationMs: Long) {
             if (!latestPreferences.rememberPlaybackPosition) return
-            val identity = MediaId.parse(session.mediaStableId) ?: MediaId("local", session.mediaStableId)
+            val identity = MediaId.parse(activeSession.mediaStableId) ?: MediaId("local", activeSession.mediaStableId)
             if (durationMs <= 0L) return
             runCatching {
                 localStore.saveProgress(
                     WatchProgress(
-                        stableId = session.mediaStableId,
+                        stableId = activeSession.mediaStableId,
                         providerId = identity.providerId,
                         contentId = identity.contentId,
-                        title = session.title,
-                        posterUrl = session.posterUrl,
-                        episodeId = session.episodeId,
-                        episodeTitle = session.episodeTitle,
+                        title = activeSession.title,
+                        posterUrl = activeSession.posterUrl,
+                        episodeId = activeSession.episodeId,
+                        episodeTitle = activeSession.episodeTitle,
                         positionMs = positionMs.coerceIn(0L, durationMs),
                         durationMs = durationMs,
                         completed = positionMs >= durationMs - 15_000L,
@@ -130,8 +137,34 @@ internal fun PlayerScreen(
         } finally {
             withContext(NonCancellable) {
                 persist(latestState.positionMs, latestState.durationMs)
-                // The screen owns the active viewing session. Release the stream and decoder
+                // The screen owns the active viewing activeSession. Release the stream and decoder
                 // resources after the final progress write; the next visit resumes from Room.
+    LaunchedEffect(state.playbackEnded, activeSession.episodeId, preferences.autoPlayNextEpisode) {
+        if (!state.playbackEnded || !preferences.autoPlayNextEpisode) return@LaunchedEffect
+        if (handledEndEpisodeId == activeSession.episodeId) return@LaunchedEffect
+
+        handledEndEpisodeId = activeSession.episodeId
+        val nextIndex = activeSession.episodeIndex + 1
+        val nextEpisode = activeSession.episodes.getOrNull(nextIndex) ?: return@LaunchedEffect
+        try {
+            val nextUrl = mediaRepository.resolvePlaybackUrl(nextEpisode.id)
+            activeSession = activeSession.copy(
+                episodeId = nextEpisode.id,
+                episodeTitle = nextEpisode.title,
+                playbackUrl = nextUrl,
+                episodeIndex = nextIndex
+            )
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            errorReporter.report(
+                AppErrorCategory.PLAYBACK,
+                "自动播放下一集失败：${nextEpisode.title}",
+                error
+            )
+        }
+    }
+
                 coordinator.stop()
             }
         }
@@ -148,8 +181,8 @@ internal fun PlayerScreen(
         ) {
             Button(onClick = onBack) { Text("返回详情") }
             Column(horizontalAlignment = Alignment.End) {
-                Text(session.title, color = TextMain, fontSize = 16.sp)
-                Text(session.episodeTitle, color = TextMuted, fontSize = 12.sp)
+                Text(activeSession.title, color = TextMain, fontSize = 16.sp)
+                Text(activeSession.episodeTitle, color = TextMuted, fontSize = 12.sp)
             }
         }
 
