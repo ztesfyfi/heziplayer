@@ -32,7 +32,7 @@ class IptvSourceRepository(
 ) {
     // Keep only lightweight counts, not parsed channel lists, to avoid retaining large playlists in memory.
     private data class SummaryCacheEntry(
-        val contentFingerprint: Int,
+        val contentFingerprint: String,
         val format: IptvFormat,
         val groupCount: Int,
         val channelCount: Int
@@ -44,7 +44,9 @@ class IptvSourceRepository(
 
     private fun summarize(row: IptvSourceEntity): IptvSourceSummary {
         val format = IptvFormat.valueOf(row.format)
-        val fingerprint = 31 * row.content.length + row.content.hashCode()
+        val fingerprint = MessageDigest.getInstance("SHA-256")
+            .digest(row.content.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
         val cached = synchronized(summaryCache) { summaryCache[row.id] }
         val counts = if (cached != null && cached.contentFingerprint == fingerprint && cached.format == format) {
             cached
