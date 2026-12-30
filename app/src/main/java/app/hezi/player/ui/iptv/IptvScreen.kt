@@ -41,6 +41,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
 import java.io.IOException
+import java.io.ByteArrayOutputStream
 
 @Composable
 internal fun IptvScreen(onPlay: (IptvChannel) -> Unit) {
@@ -63,8 +64,21 @@ internal fun IptvScreen(onPlay: (IptvChannel) -> Unit) {
             scope.launch {
                 runCatching {
                     val content = withContext(Dispatchers.IO) {
-                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                            ?: throw IOException("无法读取播放列表文件")
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            val output = ByteArrayOutputStream()
+                            val buffer = ByteArray(8 * 1024)
+                            var total = 0
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                if (total > 20 * 1024 * 1024) {
+                                    throw IOException("播放列表超过 20 MiB 限制")
+                                }
+                                output.write(buffer, 0, count)
+                            }
+                            output.toString(Charsets.UTF_8.name())
+                        } ?: throw IOException("无法读取播放列表文件")
                     }
                     val filename = uri.lastPathSegment.orEmpty().substringAfterLast('/')
                     val format = if (filename.substringBefore('?').endsWith(".txt", true)) IptvFormat.TXT else IptvFormat.M3U
@@ -121,7 +135,7 @@ internal fun IptvScreen(onPlay: (IptvChannel) -> Unit) {
             label = { Text("密码") },
             visualTransformation = PasswordVisualTransformation()
         )
-        Text("账号密码仅用于本次 HTTPS 播放列表下载，不会保存在本机。", color = TextMuted, fontSize = 10.sp)
+        Text("账号密码用于下载播放列表；返回的频道地址可能包含凭据，并会保存在本机以供播放。", color = TextMuted, fontSize = 10.sp)
         Button(
             onClick = {
                 viewModel.importFromXtreamCodes("Xtream Codes", xtreamServer.trim(), xtreamUsername.trim(), xtreamPassword)
