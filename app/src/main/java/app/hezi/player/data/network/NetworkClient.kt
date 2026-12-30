@@ -29,6 +29,19 @@ data class NetworkTextResponse(
     val publishVersion: String?
 )
 
+interface NetworkTextClient {
+    override suspend fun getTextResponse(
+        address: String,
+        maxBytes: Int,
+        readTimeoutMs: Int? = null,
+        accept: String = "*/*",
+        userAgent: String = "HeziPlayer/0.1",
+        accessPolicy: NetworkAccessPolicy = NetworkAccessPolicy.PUBLIC_ONLY,
+        requestHeaders: Map<String, String> = emptyMap(),
+        acceptedStatusCodes: Set<Int> = setOf(200)
+    ): NetworkTextResponse
+}
+
 /**
  * Shared HTTP client. USER_CONFIGURED is for explicitly entered endpoints such as
  * NAS/Docker/LAN servers. Redirects are deliberately disabled; every request is
@@ -44,7 +57,7 @@ class NetworkClient(
         .followSslRedirects(false)
         .retryOnConnectionFailure(true)
         .build()
-) {
+) : NetworkTextClient {
     suspend fun getText(
         address: String,
         maxBytes: Int,
