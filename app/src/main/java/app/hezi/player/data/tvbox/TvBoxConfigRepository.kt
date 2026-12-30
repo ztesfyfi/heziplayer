@@ -11,6 +11,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
 
 class TvBoxConfigRepository(
@@ -41,11 +42,13 @@ class TvBoxConfigRepository(
     }
 
     suspend fun importFromUrl(address: String): TvBoxConfigImportResult {
-        val uri = Uri.parse(address)
+        val uri = runCatching { URI(address) }.getOrNull()
         require(
-            (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) &&
-                !uri.host.isNullOrBlank() && uri.userInfo.isNullOrBlank()
-        ) { "配置地址必须是有效的 HTTP(S) URL" }
+            uri != null &&
+                (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) &&
+                !uri.host.isNullOrBlank() &&
+                uri.rawUserInfo.isNullOrBlank()
+        ) { "配置地址必须是有效的 HTTP(S) URL，且不能包含账号密码" }
         val json = withContext(Dispatchers.IO) {
             val connection = (URL(address).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 10_000
@@ -53,11 +56,19 @@ class TvBoxConfigRepository(
                 requestMethod = "GET"
                 setRequestProperty("Accept", "application/json")
                 setRequestProperty("User-Agent", "HeziPlayer/0.1")
+                instanceFollowRedirects = false
             }
             try {
                 val status = connection.responseCode
+                if (status in 300..399) {
+                    throw IOException("配置服务器返回重定向（HTTP $status），已拒绝跟随")
+                }
                 if (status !in 200..299) throw IOException("配置下载失败（HTTP $status）")
-                connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val declaredLength = connection.getHeaderFieldLong("Content-Length", -1L)
+                if (declaredLength > MAX_CONFIG_BYTES) {
+                    throw IOException("远程配置超过 8 MiB，已拒绝读取")
+                }
+                connection.inputStream.use { readUtf8Limited(it, MAX_CONFIG_BYTES) }
             } finally {
                 connection.disconnect()
             }
@@ -88,4 +99,8 @@ class TvBoxConfigRepository(
         localStore.setTvBoxSiteEnabled(siteId, enabled)
 
     suspend fun remove(siteId: String) = localStore.removeTvBoxSite(siteId)
+
+    private companion object {
+        const val MAX_CONFIG_BYTES = 8 * 1024 * 1024
+    }
 }
