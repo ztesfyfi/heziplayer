@@ -1,0 +1,176 @@
+package app.hezi.player.ui.player
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.hezi.player.data.playback.Media3PlaybackCoordinator
+import app.hezi.player.domain.local.LocalMediaStore
+import app.hezi.player.domain.local.WatchProgress
+import app.hezi.player.domain.model.MediaId
+import app.hezi.player.domain.model.PlaybackUrl
+import app.hezi.player.domain.playback.PlaybackSource
+import app.hezi.player.domain.playback.PlaybackState
+import app.hezi.player.ui.theme.AppBg
+import app.hezi.player.ui.theme.TextMain
+import app.hezi.player.ui.theme.TextMuted
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import org.koin.compose.koinInject
+
+data class PlaybackSession(
+    val mediaStableId: String,
+    val title: String,
+    val posterUrl: String?,
+    val episodeId: String,
+    val episodeTitle: String,
+    val playbackUrl: PlaybackUrl
+)
+
+@Composable
+internal fun PlayerScreen(
+    session: PlaybackSession,
+    onBack: () -> Unit
+) {
+    val coordinator: Media3PlaybackCoordinator = koinInject()
+    val localStore: LocalMediaStore = koinInject()
+    val state by coordinator.state.collectAsStateWithLifecycle()
+    val latestState by rememberUpdatedState(state)
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(session) {
+        val previous = runCatching { localStore.getProgress(session.mediaStableId) }.getOrNull()
+        val resumePosition = previous
+            ?.takeIf { it.episodeId == session.episodeId && !it.completed }
+            ?.positionMs ?: 0L
+        coordinator.play(PlaybackSource.NativeStream(session.playbackUrl), resumePosition)
+
+        suspend fun persist(positionMs: Long, durationMs: Long) {
+            val identity = MediaId.parse(session.mediaStableId) ?: MediaId("local", session.mediaStableId)
+            if (durationMs <= 0L) return
+            runCatching {
+                localStore.saveProgress(
+                    WatchProgress(
+                        stableId = session.mediaStableId,
+                        providerId = identity.providerId,
+                        contentId = identity.contentId,
+                        title = session.title,
+                        posterUrl = session.posterUrl,
+                        episodeId = session.episodeId,
+                        episodeTitle = session.episodeTitle,
+                        positionMs = positionMs.coerceIn(0L, durationMs),
+                        durationMs = durationMs,
+                        completed = positionMs >= durationMs - 15_000L,
+                        updatedAtEpochMs = System.currentTimeMillis()
+                    )
+                )
+            }
+        }
+
+        try {
+            while (true) {
+                delay(5_000)
+                val snapshot = coordinator.state.value
+                persist(snapshot.positionMs, snapshot.durationMs)
+            }
+        } finally {
+            withContext(NonCancellable) {
+                persist(latestState.positionMs, latestState.durationMs)
+            }
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Button(onClick = onBack) { Text("返回详情") }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(session.title, color = TextMain, fontSize = 16.sp)
+                Text(session.episodeTitle, color = TextMuted, fontSize = 12.sp)
+            }
+        }
+
+        AndroidView(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            factory = { context ->
+                PlayerView(context).apply {
+                    useController = false
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    player = coordinator.media3Player
+                    setShutterBackgroundColor(android.graphics.Color.BLACK)
+                }
+            },
+            update = { view -> view.player = coordinator.media3Player }
+        )
+
+        if (state.errorMessage != null) {
+            Text(state.errorMessage.orEmpty(), color = Color(0xFFFF8A80))
+        } else if (state.isBuffering) {
+            Text("正在缓冲…", color = TextMuted)
+        }
+
+        Slider(
+            value = if (state.durationMs > 0L) state.positionMs.toFloat().coerceIn(0f, state.durationMs.toFloat()) else 0f,
+            onValueChange = { coordinator.seekTo(it.toLong()) },
+            valueRange = 0f..(state.durationMs.coerceAtLeast(1L).toFloat()),
+            enabled = state.durationMs > 0L
+        )
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("${formatTime(state.positionMs)} / ${formatTime(state.durationMs)}", color = TextMuted, fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { coordinator.seekTo((state.positionMs - 10_000L).coerceAtLeast(0L)) }) { Text("-10秒") }
+                Button(onClick = { if (state.isPlaying) coordinator.pause() else coordinator.resume() }) {
+                    Text(if (state.isPlaying) "暂停" else "播放")
+                }
+                Button(onClick = { coordinator.seekTo((state.positionMs + 30_000L).coerceAtMost(state.durationMs)) }) { Text("+30秒") }
+            }
+            Button(onClick = {
+                val speeds = listOf(1f, 1.25f, 1.5f, 2f, 0.75f)
+                val next = speeds[(speeds.indexOf(state.playbackSpeed).takeIf { it >= 0 } ?: 0).let { (it + 1) % speeds.size }]
+                coordinator.setPlaybackSpeed(next)
+            }) { Text("${state.playbackSpeed}×") }
+        }
+    }
+}
+
+private fun formatTime(milliseconds: Long): String {
+    val totalSeconds = milliseconds.coerceAtLeast(0L) / 1_000L
+    val hours = totalSeconds / 3_600L
+    val minutes = (totalSeconds % 3_600L) / 60L
+    val seconds = totalSeconds % 60L
+    return if (hours > 0L) "%d:%02d:%02d".format(hours, minutes, seconds)
+    else "%02d:%02d".format(minutes, seconds)
+}
