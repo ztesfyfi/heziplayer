@@ -1,12 +1,13 @@
 package app.hezi.player.data.tvbox
 
-import android.net.Uri
 import app.hezi.player.domain.error.AppErrorCategory
 import app.hezi.player.domain.error.AppErrorReporter
 import app.hezi.player.domain.model.Episode
 import app.hezi.player.domain.model.MediaCategory
 import app.hezi.player.domain.model.MediaDetail
 import app.hezi.player.domain.model.MediaItem
+import app.hezi.player.domain.model.MediaId
+import app.hezi.player.domain.model.EpisodePlaybackId
 import app.hezi.player.domain.model.PlaySource
 import app.hezi.player.domain.model.PlaybackUrl
 import app.hezi.player.domain.repository.MediaRepository
@@ -76,7 +77,9 @@ class TvBoxMediaRepository(
     }
 
     override suspend fun getDetail(itemId: String): MediaDetail? {
-        val (providerId, contentId) = decodeMediaId(itemId) ?: return null
+        val mediaId = MediaId.parse(itemId) ?: return null
+        val providerId = mediaId.providerId
+        val contentId = mediaId.contentId
         val provider = providerFactory.createEnabled().firstOrNull { it.providerId == providerId } ?: return null
         return runCatching {
             val detail = provider.loadDetail(contentId)
@@ -93,7 +96,7 @@ class TvBoxMediaRepository(
                 actors = detail.actor?.split(',', '、')?.filter(String::isNotBlank).orEmpty(),
                 genres = detail.genre?.split(',', '、')?.filter(String::isNotBlank).orEmpty(),
                 playSources = detail.playSources.mapIndexed { sourceIndex, source ->
-                    val sourceId = "${providerId}:${Uri.encode(detail.id)}:$sourceIndex"
+                    val sourceId = "${MediaId(providerId, detail.id).encoded}:$sourceIndex"
                     PlaySource(
                         id = sourceId,
                         name = source.name,
@@ -112,11 +115,11 @@ class TvBoxMediaRepository(
     }
 
     override suspend fun resolvePlaybackUrl(episodeId: String): PlaybackUrl {
-        val parts = episodeId.split(':')
-        require(parts.size == 4) { "无效的剧集标识" }
-        val providerId = Uri.decode(parts[0])
-        val flag = Uri.decode(parts[2])
-        val playId = Uri.decode(parts[3])
+        val parsedId = EpisodePlaybackId.parse(episodeId)
+            ?: throw IllegalArgumentException("无效的剧集标识")
+        val providerId = parsedId.providerId
+        val flag = parsedId.sourceFlag
+        val playId = parsedId.playId
         val provider = providerFactory.createEnabled().firstOrNull { it.providerId == providerId }
             ?: throw IllegalStateException("播放源已停用或不存在")
         return runCatching {
@@ -133,16 +136,10 @@ class TvBoxMediaRepository(
     )
 
     private fun mediaId(providerId: String, contentId: String): String =
-        "${Uri.encode(providerId)}:${Uri.encode(contentId)}"
+        MediaId(providerId, contentId).encoded
 
     private fun episodeId(providerId: String, vodId: String, flag: String, playId: String): String =
-        listOf(providerId, vodId, flag, playId).joinToString(":") { Uri.encode(it) }
-
-    private fun decodeMediaId(value: String): Pair<String, String>? {
-        val separator = value.indexOf(':')
-        if (separator <= 0 || separator == value.lastIndex) return null
-        return Uri.decode(value.substring(0, separator)) to Uri.decode(value.substring(separator + 1))
-    }
+        EpisodePlaybackId(providerId, vodId, flag, playId).encoded
 
     private fun report(error: Throwable, context: String) {
         val category = when (error) {
