@@ -5,6 +5,7 @@ import app.hezi.player.data.local.dao.IptvSourceDao
 import app.hezi.player.data.network.NetworkClient
 import app.hezi.player.data.local.entity.IptvSourceEntity
 import app.hezi.player.domain.model.IptvGroup
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -117,8 +118,29 @@ class IptvSourceRepository(
             networkClient.getText(
                 address,
                 maxBytes = maxBytes,
+                readTimeoutMs = readTimeoutMs,
                 accept = "application/vnd.apple.mpegurl, application/xml, text/xml, text/plain, */*"
             )
         } catch (error: IOException) {
             throw IOException("$failureMessage：${error.message}", error)
         }
+    }
+
+    suspend fun setEnabled(id: String, enabled: Boolean) {
+        dao.setEnabled(id, enabled, System.currentTimeMillis())
+    }
+
+    suspend fun remove(id: String) {
+        dao.remove(id)
+    }
+
+    private companion object {
+        const val MAX_PLAYLIST_BYTES = 20 * 1024 * 1024
+        const val MAX_EPG_BYTES = 50 * 1024 * 1024
+    }
+
+    private fun stableId(value: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(value.toByteArray())
+        return digest.take(12).joinToString("") { "%02x".format(it) }
+    }
+}
