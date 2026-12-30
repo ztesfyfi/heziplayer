@@ -10,7 +10,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class IptvSourceRepositoryTest {
     private class FakeDao : IptvSourceDao {
         val rows = linkedMapOf<String, IptvSourceEntity>()
@@ -21,13 +24,16 @@ class IptvSourceRepositoryTest {
         override suspend fun setEnabled(id: String, enabled: Boolean, updatedAt: Long) {
             rows[id]?.let { rows[id] = it.copy(enabled = enabled, updatedAtEpochMs = updatedAt) }
         }
+        override suspend fun updateEpg(id: String, content: String, updatedAt: Long) {
+            rows[id]?.let { rows[id] = it.copy(epgContent = content, epgUpdatedAtEpochMs = updatedAt) }
+        }
         override suspend fun remove(id: String) { rows.remove(id) }
     }
 
     @Test
     fun importedPlaylistIsPersistedAndCanBeLoadedAgain() = runBlocking {
         val dao = FakeDao()
-        val repository = IptvSourceRepository(dao, IptvPlaylistParser())
+        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser())
         val result = repository.importPlaylist(
             "测试直播",
             IptvFormat.M3U,
@@ -42,7 +48,7 @@ class IptvSourceRepositoryTest {
     @Test
     fun disabledSourceCannotBeLoadedAndCanBeRemoved() = runBlocking {
         val dao = FakeDao()
-        val repository = IptvSourceRepository(dao, IptvPlaylistParser())
+        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser())
         val result = repository.importPlaylist(
             "测试直播", IptvFormat.TXT, "#新闻#\n新闻台,https://stream.example/news.m3u8"
         )
@@ -56,9 +62,28 @@ class IptvSourceRepositoryTest {
     }
 
     @Test
+    fun loadsStoredXmlTvGuideForSelectedSource() = runBlocking {
+        val dao = FakeDao()
+        val xml = """<tv><programme channel="cctv1" start="20261230120000 +0000" stop="20261230130000 +0000"><title>午间新闻</title></programme></tv>"""
+        dao.rows["saved"] = IptvSourceEntity(
+            id = "saved",
+            name = "直播",
+            format = IptvFormat.M3U.name,
+            content = "#EXTM3U\n#EXTINF:-1,频道\nhttps://stream.example/live.m3u8",
+            updatedAtEpochMs = 1L,
+            epgContent = xml
+        )
+        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser())
+
+        val guide = repository.loadEpg("saved")
+
+        assertEquals("午间新闻", guide.programmes.getValue("cctv1").single().title)
+    }
+
+    @Test
     fun identicalImportsHaveStableIdentity() = runBlocking {
         val dao = FakeDao()
-        val repository = IptvSourceRepository(dao, IptvPlaylistParser())
+        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser())
         val content = "#EXTM3U\n#EXTINF:-1,新闻台\nhttps://stream.example/news.m3u8"
         val first = repository.importPlaylist("相同", IptvFormat.M3U, content)
         val second = repository.importPlaylist("相同", IptvFormat.M3U, content)
