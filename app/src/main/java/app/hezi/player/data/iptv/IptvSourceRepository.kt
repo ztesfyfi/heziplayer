@@ -33,7 +33,7 @@ class IptvSourceRepository(
         }
     }
 
-    suspend fun import(name: String, format: IptvFormat, content: String): IptvSourceSummary {
+    suspend fun importPlaylist(name: String, format: IptvFormat, content: String): IptvSourceSummary {
         val groups = parser.parse(content, format)
         val safeName = name.trim().ifBlank { "IPTV 播放列表" }
         val id = stableId(safeName + "|" + format.name + "|" + content)
@@ -66,7 +66,7 @@ class IptvSourceRepository(
                 (connection as? java.net.HttpURLConnection)?.disconnect()
             }
         }
-        return import(name, format, content)
+        return importPlaylist(name, format, content)
     }
 
     suspend fun loadGroups(sourceId: String): List<IptvGroup> {
