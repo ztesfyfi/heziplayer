@@ -10,6 +10,7 @@ import app.hezi.player.data.iptv.IptvSourceRepository
 import app.hezi.player.data.iptv.XmlTvEpgParser
 import app.hezi.player.data.preferences.DataStorePlayerPreferencesRepository
 import app.hezi.player.data.playback.Media3PlaybackCoordinator
+import app.hezi.player.data.tvbox.MediaHubSubscriptionRepository
 import app.hezi.player.data.tvbox.TvBoxConfigRepository
 import app.hezi.player.data.tvbox.TvBoxJsonConfigParser
 import app.hezi.player.data.tvbox.TvBoxMediaRepository
@@ -51,6 +52,7 @@ val appModule = module {
     single { XmlTvEpgParser() }
     single { IptvSourceRepository(get(), get(), get(), get()) }
     single { TvBoxConfigRepository(get(), get(), get()) }
+    single { MediaHubSubscriptionRepository(get(), get(), get()) }
     single { TvBoxProviderFactory(get(), get()) }
     single<MediaRepository> { TvBoxMediaRepository(get(), get()) }
     viewModel { HomeViewModel(get(), get()) }
