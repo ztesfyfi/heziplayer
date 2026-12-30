@@ -1,0 +1,90 @@
+package app.hezi.player.data.iptv
+
+import app.hezi.player.data.local.dao.IptvSourceDao
+import app.hezi.player.data.local.entity.IptvSourceEntity
+import app.hezi.player.domain.model.IptvGroup
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.net.URI
+import java.net.URL
+import java.security.MessageDigest
+
+data class IptvSourceSummary(
+    val id: String,
+    val name: String,
+    val format: IptvFormat,
+    val enabled: Boolean,
+    val groupCount: Int,
+    val channelCount: Int
+)
+
+class IptvSourceRepository(
+    private val dao: IptvSourceDao,
+    private val parser: IptvPlaylistParser
+) {
+    fun observeSources(): Flow<List<IptvSourceSummary>> = dao.observeAll().map { rows ->
+        rows.map { row ->
+            val format = IptvFormat.valueOf(row.format)
+            val groups = runCatching { parser.parse(row.content, format) }.getOrDefault(emptyList())
+            IptvSourceSummary(row.id, row.name, format, row.enabled, groups.size, groups.sumOf { it.channels.size })
+        }
+    }
+
+    suspend fun import(name: String, format: IptvFormat, content: String): IptvSourceSummary {
+        val groups = parser.parse(content, format)
+        val safeName = name.trim().ifBlank { "IPTV 播放列表" }
+        val id = stableId("$safeName|\${format.name}|$content")
+        dao.upsert(
+            IptvSourceEntity(
+                id = id, name = safeName, format = format.name, content = content,
+                enabled = true, sortOrder = dao.getAll().size,
+                updatedAtEpochMs = System.currentTimeMillis()
+            )
+        )
+        return IptvSourceSummary(id, safeName, format, true, groups.size, groups.sumOf { it.channels.size })
+    }
+
+    suspend fun importFromHttpsUrl(name: String, address: String, format: IptvFormat): IptvSourceSummary {
+        val uri = runCatching { URI(address) }.getOrNull()
+        require(uri?.scheme.equals("https", true) && !uri?.host.isNullOrBlank() && uri?.rawUserInfo == null) {
+            "远程 IPTV 配置仅接受有效 HTTPS 地址；HTTP 播放列表请下载后从文件导入。"
+        }
+        val content = withContext(Dispatchers.IO) {
+            val connection = URL(address).openConnection().apply {
+                connectTimeout = 10_000
+                readTimeout = 20_000
+                setRequestProperty("User-Agent", "HeziPlayer/0.1")
+            }
+            try {
+                connection.getInputStream().bufferedReader(Charsets.UTF_8).use { it.readText() }
+            } catch (error: IOException) {
+                throw IOException("下载 IPTV 播放列表失败：\${error.message}", error)
+            } finally {
+                (connection as? java.net.HttpURLConnection)?.disconnect()
+            }
+        }
+        return import(name, format, content)
+    }
+
+    suspend fun loadGroups(sourceId: String): List<IptvGroup> {
+        val row = dao.getById(sourceId) ?: throw IllegalArgumentException("找不到 IPTV 数据源")
+        check(row.enabled) { "该 IPTV 数据源已停用" }
+        return parser.parse(row.content, IptvFormat.valueOf(row.format))
+    }
+
+    suspend fun setEnabled(id: String, enabled: Boolean) {
+        dao.setEnabled(id, enabled, System.currentTimeMillis())
+    }
+
+    suspend fun remove(id: String) {
+        dao.remove(id)
+    }
+
+    private fun stableId(value: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(value.toByteArray())
+        return digest.take(12).joinToString("") { "%02x".format(it) }
+    }
+}
