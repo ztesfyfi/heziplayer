@@ -155,7 +155,7 @@ internal object NetworkAddressPolicy {
             val c = ipv4[2].toInt() and 0xff
             // Unspecified/current network, shared address space, documentation,
             // benchmarking, multicast/reserved and limited broadcast ranges.
-            if (a == 0 || a >= 224 || (a == 100 && b in 64..127) ||
+            if (a == 0 || a == 127 || a >= 224 || (a == 100 && b in 64..127) ||
                 (a == 192 && b == 0 && c == 0) ||
                 (a == 192 && b == 0 && c == 2) ||
                 (a == 198 && b in 18..19) ||
@@ -172,9 +172,12 @@ internal object NetworkAddressPolicy {
             val first = bytes[0].toInt() and 0xff
             val second = bytes[1].toInt() and 0xff
             val uniqueLocal = (first and 0xfe) == 0xfc
+            val documentation = first == 0x20 && second == 0x01 && (bytes[2].toInt() and 0xff) == 0x0d && (bytes[3].toInt() and 0xff) == 0xb8
+            val transition = first == 0x20 && second == 0x01 && (bytes[2].toInt() and 0xff) == 0x00 || first == 0x20 && second == 0x02
             val linkLocal = first == 0xfe && (second and 0xc0) == 0x80
             // IPv6 site-local is deprecated but still non-public.
             val siteLocal = first == 0xfe && (second and 0xc0) == 0xc0
+            if (documentation || transition) return false
             if (policy == NetworkAccessPolicy.PUBLIC_ONLY && (uniqueLocal || linkLocal || siteLocal)) return false
             if (policy == NetworkAccessPolicy.USER_CONFIGURED && siteLocal) return false
         }
