@@ -51,12 +51,11 @@ class Media3PlaybackCoordinator(
         override fun onTracksChanged(tracks: Tracks) = publishState()
 
         override fun onPlayerError(error: PlaybackException) {
-            mutableState.value = mutableState.value.copy(
-                isPlaying = false,
-                isBuffering = false,
-                errorMessage = error.localizedMessage ?: "视频播放失败"
+            failCurrentPlayback(
+                error.localizedMessage ?: "视频播放失败",
+                "Media3 播放失败：${error.errorCodeName}",
+                error
             )
-            errorReporter.report(AppErrorCategory.PLAYBACK, "Media3 播放失败：${error.errorCodeName}", error)
         }
     }
 
@@ -234,11 +233,21 @@ class Media3PlaybackCoordinator(
     }
 
     private fun reportFailure(message: String, cause: Throwable? = null) {
-        mutableState.value = mutableState.value.copy(
-            isPlaying = false,
-            isBuffering = false,
-            errorMessage = message
-        )
-        errorReporter.report(AppErrorCategory.PLAYBACK, message, cause)
+        failCurrentPlayback(message, message, cause)
+    }
+
+    /**
+     * A failed request must not leave the previously selected stream playing underneath
+     * the error UI. Stop and clear the old item before publishing the failure state.
+     */
+    private fun failCurrentPlayback(message: String, reportMessage: String, cause: Throwable? = null) {
+        player?.let { current ->
+            runCatching {
+                current.stop()
+                current.clearMediaItems()
+            }
+        }
+        mutableState.value = PlaybackState(errorMessage = message)
+        errorReporter.report(AppErrorCategory.PLAYBACK, reportMessage, cause)
     }
 }
