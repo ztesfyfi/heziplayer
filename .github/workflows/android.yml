@@ -39,7 +39,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: HeziPlayer-room-schema
-          path: app/schemas/*.json
+          path: app/schemas/**/*.json
           if-no-files-found: error
 
       - name: Upload debug APK
