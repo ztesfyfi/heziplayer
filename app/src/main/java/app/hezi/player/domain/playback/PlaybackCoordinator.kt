@@ -11,9 +11,20 @@ interface PlaybackCoordinator {
     fun resume()
     fun seekTo(positionMs: Long)
     fun setPlaybackSpeed(speed: Float)
+    fun selectTrack(type: PlaybackTrackType, trackId: String?)
     fun stop()
     fun release()
 }
+
+enum class PlaybackTrackType { AUDIO, SUBTITLE }
+
+data class PlaybackTrack(
+    val id: String,
+    val label: String,
+    val type: PlaybackTrackType,
+    val language: String? = null,
+    val selected: Boolean = false
+)
 
 data class PlaybackState(
     val isPlaying: Boolean = false,
@@ -21,5 +32,6 @@ data class PlaybackState(
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val playbackSpeed: Float = 1f,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val tracks: List<PlaybackTrack> = emptyList()
 )
