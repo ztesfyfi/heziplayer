@@ -35,7 +35,7 @@ class XmlTvEpgParser {
                         channelName = null
                     }
                     "display-name" -> if (channelId != null) {
-                        channelName = parser.nextText().trim().ifBlank { channelName }
+                        channelName = parser.nextText().trim().ifBlank { channelName.orEmpty() }
                     }
                     "programme" -> {
                         programme = ProgrammeBuilder(
