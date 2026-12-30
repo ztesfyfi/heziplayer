@@ -2,7 +2,6 @@ package app.hezi.player.data.tvbox
 
 import java.net.URI
 import java.security.MessageDigest
-import org.json.JSONArray
 import org.json.JSONObject
 
 /**
