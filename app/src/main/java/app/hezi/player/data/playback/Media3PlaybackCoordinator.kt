@@ -120,7 +120,8 @@ class Media3PlaybackCoordinator(
             current.playWhenReady = true
             mutableState.value = PlaybackState(
                 isBuffering = true,
-                positionMs = startPositionMs.coerceAtLeast(0L)
+                positionMs = startPositionMs.coerceAtLeast(0L),
+                playbackEnded = false
             )
         } catch (error: Throwable) {
             reportFailure(error.message ?: "无法启动播放器", error)
@@ -239,6 +240,7 @@ class Media3PlaybackCoordinator(
             durationMs = duration,
             playbackSpeed = current.playbackParameters.speed,
             errorMessage = if (current.playbackState == Player.STATE_IDLE) mutableState.value.errorMessage else null,
+            playbackEnded = current.playbackState == Player.STATE_ENDED,
             tracks = tracks
         )
     }

@@ -36,5 +36,6 @@ data class PlaybackState(
     val durationMs: Long = 0L,
     val playbackSpeed: Float = 1f,
     val errorMessage: String? = null,
+    val playbackEnded: Boolean = false,
     val tracks: List<PlaybackTrack> = emptyList()
 )
