@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
+import android.util.TypedValue
+import android.view.View
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -36,6 +38,8 @@ import app.hezi.player.domain.model.MediaId
 import app.hezi.player.domain.model.PlaybackUrl
 import app.hezi.player.domain.playback.PlaybackSource
 import app.hezi.player.domain.playback.PlaybackTrackType
+import app.hezi.player.domain.preferences.PlayerPreferences
+import app.hezi.player.domain.preferences.PlayerPreferencesRepository
 import app.hezi.player.ui.theme.TextMain
 import app.hezi.player.ui.theme.TextMuted
 import kotlinx.coroutines.NonCancellable
@@ -65,13 +69,21 @@ internal fun PlayerScreen(
     val coordinator: Media3PlaybackCoordinator = koinInject()
     val localStore: LocalMediaStore = koinInject()
     val errorReporter: AppErrorReporter = koinInject()
+    val preferencesRepository: PlayerPreferencesRepository = koinInject()
+    val preferences by preferencesRepository.preferences.collectAsStateWithLifecycle(initialValue = PlayerPreferences())
+    val latestPreferences by rememberUpdatedState(preferences)
     val state by coordinator.state.collectAsStateWithLifecycle()
     val latestState by rememberUpdatedState(state)
     var seekPreview by remember(session) { mutableStateOf<Float?>(null) }
 
+    LaunchedEffect(preferences.playbackSpeed, preferences.subtitlesEnabled) {
+        coordinator.setPlaybackSpeed(preferences.playbackSpeed)
+        coordinator.setSubtitlesEnabled(preferences.subtitlesEnabled)
+    }
+
     LaunchedEffect(session) {
         val previous = try {
-            localStore.getProgress(session.mediaStableId)
+            if (preferences.rememberPlaybackPosition) localStore.getProgress(session.mediaStableId) else null
         } catch (error: Throwable) {
             if (error is kotlinx.coroutines.CancellationException) throw error
             errorReporter.report(AppErrorCategory.STORAGE, "读取观看进度失败", error)
@@ -81,8 +93,11 @@ internal fun PlayerScreen(
             ?.takeIf { it.episodeId == session.episodeId && !it.completed }
             ?.positionMs ?: 0L
         coordinator.play(PlaybackSource.NativeStream(session.playbackUrl), resumePosition)
+        coordinator.setPlaybackSpeed(preferences.playbackSpeed)
+        coordinator.setSubtitlesEnabled(preferences.subtitlesEnabled)
 
         suspend fun persist(positionMs: Long, durationMs: Long) {
+            if (!latestPreferences.rememberPlaybackPosition) return
             val identity = MediaId.parse(session.mediaStableId) ?: MediaId("local", session.mediaStableId)
             if (durationMs <= 0L) return
             runCatching {
@@ -144,9 +159,19 @@ internal fun PlayerScreen(
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     player = coordinator.media3Player
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
+                    subtitleView?.apply {
+                        setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * preferences.subtitleScale)
+                        visibility = if (preferences.subtitlesEnabled) View.VISIBLE else View.GONE
+                    }
                 }
             },
-            update = { view -> view.player = coordinator.media3Player }
+            update = { view ->
+                view.player = coordinator.media3Player
+                view.subtitleView?.apply {
+                    setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * preferences.subtitleScale)
+                    visibility = if (preferences.subtitlesEnabled) View.VISIBLE else View.GONE
+                }
+            }
         )
 
         if (state.errorMessage != null) {
