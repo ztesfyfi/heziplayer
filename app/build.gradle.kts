@@ -5,6 +5,22 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+val releaseStoreFile = providers.gradleProperty("HEZI_RELEASE_STORE_FILE")
+    .orElse(providers.environmentVariable("HEZI_RELEASE_STORE_FILE"))
+val releaseStorePassword = providers.gradleProperty("HEZI_RELEASE_STORE_PASSWORD")
+    .orElse(providers.environmentVariable("HEZI_RELEASE_STORE_PASSWORD"))
+val releaseKeyAlias = providers.gradleProperty("HEZI_RELEASE_KEY_ALIAS")
+    .orElse(providers.environmentVariable("HEZI_RELEASE_KEY_ALIAS"))
+val releaseKeyPassword = providers.gradleProperty("HEZI_RELEASE_KEY_PASSWORD")
+    .orElse(providers.environmentVariable("HEZI_RELEASE_KEY_PASSWORD"))
+
+val hasReleaseSigning = listOf(
+    releaseStoreFile,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword
+).all { it.isPresent && it.get().isNotBlank() }
+
 android {
     namespace = "app.hezi.player"
     compileSdk = 36
@@ -15,6 +31,26 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStoreFile.get())
+                storePassword = releaseStorePassword.get()
+                keyAlias = releaseKeyAlias.get()
+                keyPassword = releaseKeyPassword.get()
+            }
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+            isMinifyEnabled = false
+        }
     }
 
     buildFeatures {
