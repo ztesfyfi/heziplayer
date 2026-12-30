@@ -1,9 +1,20 @@
 # Room schema and migration policy
 
-- The database currently starts at schema version 1.
-- KSP exports Room schema JSON to `app/schemas`; generated schema files must be committed when the baseline is generated and whenever the schema changes.
-- Do not enable destructive migration fallback: favorites, watch progress and imported source configuration are user data.
-- Before changing entities or queries in a future release, increment the database version, add an explicit `Migration(oldVersion, newVersion)`, and test the migration against the exported old schema.
-- Version 1 has no prior released database schema to migrate from. The first migration becomes mandatory when version 2 is introduced.
+The current database schema is version 3.
 
-The `.gitkeep` file only preserves the export directory; it is not a substitute for the generated versioned schema JSON. The generated baseline still needs to be captured from a successful KSP build and committed.
+## Migration history
+
+- Version 1: favorites, watch progress, and TVBox sites.
+- Version 2: adds the `iptv_sources` table and its `sortOrder` index.
+- Version 3: adds nullable `epgContent` and `epgUpdatedAtEpochMs` columns to `iptv_sources`.
+- The application registers both `MIGRATION_1_2` and `MIGRATION_2_3`; destructive migration fallback must remain disabled because these tables contain user data.
+
+## Required validation
+
+- Keep exported Room schema JSON for every released database version under `app/schemas`.
+- Run migration tests from each supported historical version to the current version.
+- Verify favorites, watch progress, TVBox sites, IPTV playlists, and EPG data survive upgrades.
+- Do not change entities or queries without incrementing the database version, adding an explicit migration, and testing it against the previous exported schema.
+- Do not hand-author exported schema JSON. Generate it with the project's pinned Gradle/KSP toolchain and commit the generated files.
+
+The initial version-1 schema was not committed when Room was first introduced. The migration test creates the exact version-1 tables and sample data using SQLite, then opens the database through Room to validate the 1-to-2-to-3 migration chain. Exported schema history remains a separate release-engineering task until generated schema JSON is committed.
