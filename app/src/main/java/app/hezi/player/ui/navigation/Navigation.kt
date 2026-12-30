@@ -36,6 +36,7 @@ import app.hezi.player.ui.theme.TextMuted
 
 internal enum class Destination(val label: String, val symbol: String) {
     HOME("首页", "⌂"),
+    IPTV("直播", "▶"),
     MOVIES("电影", "▣"),
     SERIES("剧集", "▤"),
     SEARCH("搜索", "⌕"),
@@ -68,7 +69,7 @@ internal fun BottomNavigation(selected: Destination, onSelect: (Destination) -> 
         Modifier.fillMaxWidth().background(SurfaceBg).padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
-        listOf(Destination.HOME, Destination.MOVIES, Destination.SERIES, Destination.SEARCH, Destination.LIBRARY, Destination.SETTINGS).forEach {
+        listOf(Destination.HOME, Destination.IPTV, Destination.MOVIES, Destination.SERIES, Destination.SEARCH, Destination.LIBRARY, Destination.SETTINGS).forEach {
             NavigationItem(it, selected == it, true) { onSelect(it) }
         }
     }
@@ -88,7 +89,7 @@ internal fun NavigationItem(
         shape = RoundedCornerShape(13.dp),
         modifier = Modifier
             .padding(vertical = if (compact) 0.dp else 4.dp)
-            .fillMaxWidth(if (compact) 0.16f else 1f)
+            .fillMaxWidth(if (compact) 0.14f else 1f)
             .onFocusChanged { focused = it.isFocused }
             .graphicsLayer {
                 val scale = if (focused) 1.06f else 1f
