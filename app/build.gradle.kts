@@ -46,6 +46,7 @@ dependencies {
     implementation("androidx.compose.material3:material3-window-size-class")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.10.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
+    implementation("androidx.navigation:navigation-compose:2.9.6")
 
     val media3Version = "1.11.2"
     implementation("androidx.media3:media3-exoplayer:$media3Version")
