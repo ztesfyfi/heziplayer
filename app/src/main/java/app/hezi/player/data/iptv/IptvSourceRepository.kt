@@ -93,6 +93,10 @@ class IptvSourceRepository(
 
     suspend fun importEpgFromHttpsUrl(sourceId: String, address: String): EpgGuide {
         val content = fetchHttpsText(address, "下载 XMLTV 节目单失败", 30_000, MAX_EPG_BYTES)
+        return persistEpgContent(sourceId, content)
+    }
+
+    internal suspend fun persistEpgContent(sourceId: String, content: String): EpgGuide {
         val guide = withContext(Dispatchers.Default) { epgParser.parse(content) }
         require(guide.programmes.isNotEmpty()) { "XMLTV 文件中没有有效节目数据" }
         val updatedRows = dao.updateEpg(sourceId, content, System.currentTimeMillis())
