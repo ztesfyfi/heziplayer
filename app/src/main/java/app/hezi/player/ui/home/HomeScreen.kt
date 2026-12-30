@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -133,7 +134,7 @@ private fun MediaSectionRow(section: MediaSection, onOpenDetail: (String) -> Uni
         Text(section.title, color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(12.dp))
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             section.items.forEach { item ->
@@ -204,7 +205,7 @@ internal fun BrowseScreen(
         MediaScreenState.Empty -> EmptyState("暂无" + title + "分类", "请检查已启用的 TVBox 数据源是否提供了对应分类。")
         is MediaScreenState.Error -> EmptyState("分类加载失败", current.message, action = "重新加载", onAction = { viewModel.load(kind) })
         is MediaScreenState.Content -> Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             current.value.forEach { category ->
