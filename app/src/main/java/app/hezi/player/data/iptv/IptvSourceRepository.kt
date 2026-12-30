@@ -41,6 +41,9 @@ class IptvSourceRepository(
     }
 
     suspend fun importPlaylist(name: String, format: IptvFormat, content: String): IptvSourceSummary {
+        require(content.toByteArray(Charsets.UTF_8).size <= MAX_PLAYLIST_BYTES) {
+            "播放列表超过 \${MAX_PLAYLIST_BYTES / (1024 * 1024)} MiB 限制"
+        }
         val groups = withContext(Dispatchers.Default) { parser.parse(content, format) }
         val safeName = name.trim().ifBlank { "IPTV 播放列表" }
         val id = stableId(safeName + "|" + format.name + "|" + content)
@@ -86,7 +89,8 @@ class IptvSourceRepository(
             .appendQueryParameter("output", "m3u8")
             .build().toString()
         val playlist = fetchHttpsText(playlistUrl, "下载 Xtream Codes 播放列表失败", 30_000)
-        // Credentials are used only for this HTTPS request and are never persisted.
+        // Xtream credentials may be embedded in returned stream URLs. The playlist is stored locally
+        // to keep channels playable; Android app backup is disabled to avoid cloud backup exposure.
         return importPlaylist(name, IptvFormat.M3U, playlist)
     }
 
@@ -96,6 +100,9 @@ class IptvSourceRepository(
     }
 
     internal suspend fun persistEpgContent(sourceId: String, content: String): EpgGuide {
+        require(content.toByteArray(Charsets.UTF_8).size <= MAX_EPG_BYTES) {
+            "XMLTV 节目单超过 \${MAX_EPG_BYTES / (1024 * 1024)} MiB 限制"
+        }
         val guide = withContext(Dispatchers.Default) { epgParser.parse(content) }
         require(guide.programmes.isNotEmpty()) { "XMLTV 文件中没有有效节目数据" }
         val updatedRows = dao.updateEpg(sourceId, content, System.currentTimeMillis())
