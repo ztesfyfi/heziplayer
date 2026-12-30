@@ -1,6 +1,7 @@
 package app.hezi.player.data.iptv
 
 import app.hezi.player.data.local.dao.IptvSourceDao
+import app.hezi.player.data.network.NetworkClient
 import app.hezi.player.data.local.entity.IptvSourceEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -33,7 +34,7 @@ class IptvSourceRepositoryTest {
     @Test
     fun importedPlaylistIsPersistedAndCanBeLoadedAgain() = runBlocking {
         val dao = FakeDao()
-        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser())
+        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient())
         val result = repository.importPlaylist(
             "测试直播",
             IptvFormat.M3U,
