@@ -18,6 +18,7 @@ import app.hezi.player.domain.repository.MediaRepository
 import app.hezi.player.domain.preferences.PlayerPreferencesRepository
 import app.hezi.player.domain.playback.PlaybackCoordinator
 import app.hezi.player.ui.home.HomeViewModel
+import app.hezi.player.ui.iptv.IptvViewModel
 import app.hezi.player.ui.detail.DetailViewModel
 import app.hezi.player.ui.search.SearchViewModel
 import app.hezi.player.ui.library.LibraryViewModel
@@ -48,6 +49,7 @@ val appModule = module {
     single { TvBoxProviderFactory(get()) }
     single<MediaRepository> { TvBoxMediaRepository(get(), get()) }
     viewModel { HomeViewModel(get(), get()) }
+    viewModel { IptvViewModel(get(), get()) }
     viewModel { DetailViewModel(get(), get(), get()) }
     viewModel { SearchViewModel(get(), get()) }
     viewModel { LibraryViewModel(get(), get()) }
