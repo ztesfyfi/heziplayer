@@ -3,10 +3,8 @@ package app.hezi.player.ui.player
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Slider
@@ -14,9 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -28,12 +24,12 @@ import androidx.media3.ui.PlayerView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hezi.player.data.playback.Media3PlaybackCoordinator
 import app.hezi.player.domain.local.LocalMediaStore
+import app.hezi.player.domain.error.AppErrorCategory
+import app.hezi.player.domain.error.AppErrorReporter
 import app.hezi.player.domain.local.WatchProgress
 import app.hezi.player.domain.model.MediaId
 import app.hezi.player.domain.model.PlaybackUrl
 import app.hezi.player.domain.playback.PlaybackSource
-import app.hezi.player.domain.playback.PlaybackState
-import app.hezi.player.ui.theme.AppBg
 import app.hezi.player.ui.theme.TextMain
 import app.hezi.player.ui.theme.TextMuted
 import kotlinx.coroutines.NonCancellable
@@ -57,9 +53,9 @@ internal fun PlayerScreen(
 ) {
     val coordinator: Media3PlaybackCoordinator = koinInject()
     val localStore: LocalMediaStore = koinInject()
+    val errorReporter: AppErrorReporter = koinInject()
     val state by coordinator.state.collectAsStateWithLifecycle()
     val latestState by rememberUpdatedState(state)
-    val scope = rememberCoroutineScope()
 
     LaunchedEffect(session) {
         val previous = runCatching { localStore.getProgress(session.mediaStableId) }.getOrNull()
@@ -87,7 +83,7 @@ internal fun PlayerScreen(
                         updatedAtEpochMs = System.currentTimeMillis()
                     )
                 )
-            }
+            }.onFailure { errorReporter.report(AppErrorCategory.STORAGE, "保存观看进度失败", it) }
         }
 
         try {
@@ -99,6 +95,7 @@ internal fun PlayerScreen(
         } finally {
             withContext(NonCancellable) {
                 persist(latestState.positionMs, latestState.durationMs)
+                coordinator.pause()
             }
         }
     }
@@ -134,6 +131,9 @@ internal fun PlayerScreen(
 
         if (state.errorMessage != null) {
             Text(state.errorMessage.orEmpty(), color = Color(0xFFFF8A80))
+            Button(onClick = { coordinator.play(PlaybackSource.NativeStream(session.playbackUrl), state.positionMs) }) {
+                Text("重试播放")
+            }
         } else if (state.isBuffering) {
             Text("正在缓冲…", color = TextMuted)
         }
