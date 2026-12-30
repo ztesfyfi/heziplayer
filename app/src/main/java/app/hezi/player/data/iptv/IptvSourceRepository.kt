@@ -18,18 +18,20 @@ data class IptvSourceSummary(
     val format: IptvFormat,
     val enabled: Boolean,
     val groupCount: Int,
-    val channelCount: Int
+    val channelCount: Int,
+    val hasEpg: Boolean = false
 )
 
 class IptvSourceRepository(
     private val dao: IptvSourceDao,
-    private val parser: IptvPlaylistParser
+    private val parser: IptvPlaylistParser,
+    private val epgParser: XmlTvEpgParser
 ) {
     fun observeSources(): Flow<List<IptvSourceSummary>> = dao.observeAll().map { rows ->
         rows.map { row ->
             val format = IptvFormat.valueOf(row.format)
             val groups = runCatching { parser.parse(row.content, format) }.getOrDefault(emptyList())
-            IptvSourceSummary(row.id, row.name, format, row.enabled, groups.size, groups.sumOf { it.channels.size })
+            IptvSourceSummary(row.id, row.name, format, row.enabled, groups.size, groups.sumOf { it.channels.size }, row.epgContent != null)
         }
     }
 
@@ -75,6 +77,40 @@ class IptvSourceRepository(
         return parser.parse(row.content, IptvFormat.valueOf(row.format))
     }
 
+    suspend fun importEpgFromHttpsUrl(sourceId: String, address: String): EpgGuide {
+        val content = fetchHttpsText(address)
+        val guide = epgParser.parse(content)
+        require(guide.programmes.isNotEmpty()) { "XMLTV 文件中没有有效节目数据" }
+        dao.updateEpg(sourceId, content, System.currentTimeMillis())
+        return guide
+    }
+
+    suspend fun loadEpg(sourceId: String): EpgGuide {
+        val row = dao.getById(sourceId) ?: throw IllegalArgumentException("找不到 IPTV 数据源")
+        val content = row.epgContent?.takeIf(String::isNotBlank) ?: return EpgGuide(emptyMap(), emptyMap())
+        return epgParser.parse(content)
+    }
+
+    private suspend fun fetchHttpsText(address: String): String {
+        val uri = runCatching { URI(address) }.getOrNull()
+        require(uri?.scheme.equals("https", true) && !uri?.host.isNullOrBlank() && uri?.rawUserInfo == null) {
+            "EPG 远程地址仅接受有效 HTTPS URL"
+        }
+        return withContext(Dispatchers.IO) {
+            val connection = URL(address).openConnection().apply {
+                connectTimeout = 10_000
+                readTimeout = 30_000
+                setRequestProperty("User-Agent", "HeziPlayer/0.1")
+            }
+            try {
+                connection.getInputStream().bufferedReader(Charsets.UTF_8).use { it.readText() }
+            } catch (error: IOException) {
+                throw IOException("下载 XMLTV 节目单失败：" + error.message, error)
+            } finally {
+                (connection as? java.net.HttpURLConnection)?.disconnect()
+            }
+        }
+    }
     suspend fun setEnabled(id: String, enabled: Boolean) {
         dao.setEnabled(id, enabled, System.currentTimeMillis())
     }
