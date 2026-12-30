@@ -9,6 +9,7 @@ import app.hezi.player.domain.repository.MediaRepository
 import app.hezi.player.ui.state.MediaScreenState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,6 +32,7 @@ class SearchViewModel(
         }
         searchJob = viewModelScope.launch {
             mutableState.value = MediaScreenState.Loading
+            delay(300)
             try {
                 val results = repository.search(keyword.trim())
                 mutableState.value = if (results.isEmpty()) {
