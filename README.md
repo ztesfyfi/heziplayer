@@ -40,7 +40,7 @@ IPTV is a separate capability and will support user-provided M3U/M3U8, TXT, and 
 - Unified playback request contract for native streams and WebView pages.
 - GitHub Actions debug APK build workflow.
 
-The adaptive layout and sample data contracts are now in place, but the current screens are not yet fully driven by FakeMediaRepository. TVBox parsing, real content loading, database persistence, and real playback are not yet implemented. Physical phone/tablet/Android TV validation remains outstanding. Placeholder cards are UI scaffolding, not bundled content.
+The adaptive layout, Room/DataStore persistence infrastructure, dependency injection, and first TVBox JSON API data adapter are in place. The main screens are not yet wired to the real repository or local store. TVBox JS/Spider/custom parser compatibility, Media3/WebView playback, IPTV parsing, and the user-facing source-management flow remain incomplete. Physical phone/tablet/Android TV validation remains outstanding. See [Data Layer Status](docs/DATA_LAYER.md). Placeholder cards are UI scaffolding, not bundled content.
 
 ## Architecture
 
@@ -76,9 +76,11 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`
 - Add poster loading, caching, and placeholders as image data is connected.
 
 ### P0 — TVBox configuration and first working site
-- Import TVBox configuration from local files and URLs.
-- Manage site enable/disable settings.
-- Normalize categories and content from one simple site end-to-end.
+- [x] Implement JSON config parser and repository APIs for JSON text and remote HTTP(S) URL import.
+- [x] Persist supported site definitions and enable/disable state in Room; export supported site definitions as JSON.
+- [x] Add a type=1 MacCMS-style JSON API provider for categories, category content, search, detail, sources, and episodes.
+- [ ] Connect file picker, URL import, site management, backup/restore, and refresh UI.
+- [ ] Validate one real user-provided site end-to-end and expand parser compatibility only where required.
 - Keep provider-specific parsing and fields inside `data/tvbox`.
 
 ### P0 — Search, detail, sources, and episodes
