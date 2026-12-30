@@ -6,16 +6,18 @@ This document separates code that exists from complete user-facing workflows and
 
 ## Local persistence
 
-Room database: `hezi-player.db`, schema version 3. Migrations 1→2 and 2→3 are registered; the v1→v3 Robolectric migration regression test verifies legacy favorites, watch progress, TVBox sites, IPTV sources, and v3 EPG fields. CI exports the generated v3 Room schema artifact; committing the generated JSON into `app/schemas` remains a tracked follow-up.
+Room database: `hezi-player.db`, schema version 4. Migrations 1→2, 2→3 and 3→4 are registered; the v1→v4 Robolectric migration regression test verifies legacy favorites, watch progress, TVBox sites, IPTV sources, v3 EPG fields, and creation of subscription/snapshot storage. CI exports the generated v4 Room schema artifact; committing the generated JSON into `app/schemas` remains a tracked follow-up.
 
 | Table | Purpose |
 |---|---|
 | `favorites` | Saved media and source identity |
 | `watch_progress` | Resume position and watch history |
-| `tvbox_sites` | Imported TVBox site definitions and enable/order state |
+| `tvbox_sites` | Imported TVBox site definitions, enable/order state, and nullable subscription ownership |
 | `iptv_sources` | IPTV source definitions and source metadata |
+| `config_subscriptions` | MediaHub publish-token URL, enabled state, ETag/Last-Modified and refresh metadata |
+| `config_snapshots` | Immutable JSON payload, SHA-256, validators and source count per subscription |
 
-Domain-facing access is through `LocalMediaStore`; UI/domain code does not depend on Room entities or DAOs. Room schema export is configured at `app/schemas`. The generated version-3 JSON is produced by KSP and uploaded as a CI artifact. The repository schema file still needs to be committed; do not hand-author historical schema JSON. Destructive migration fallback is not enabled; see [Room migration policy](ROOM_MIGRATIONS.md).
+Domain-facing access is through `LocalMediaStore`; UI/domain code does not depend on Room entities or DAOs. Room schema export is configured at `app/schemas`. The generated version-4 JSON is produced by KSP and uploaded as a CI artifact. The repository schema file still needs to be committed; do not hand-author historical schema JSON. Destructive migration fallback is not enabled; see [Room migration policy](ROOM_MIGRATIONS.md).
 
 DataStore preferences are implemented through `PlayerPreferencesRepository` and include default playback engine, playback speed, preferred quality, subtitle enabled/scale, resume behavior, autoplay-next behavior, and WebView player URL template.
 
@@ -40,7 +42,7 @@ Implemented in `data/tvbox`:
 
 ### TVBox compatibility boundary
 
-This is not full TVBox compatibility. JavaScript and Spider/JAR metadata recognition does not mean those runtimes execute. No remote JS or JAR execution is enabled. A play ID is accepted only when it is already a direct HTTP(S) media URL; non-direct parser identifiers return an explicit unsupported-parser error. The Settings screen connects source import, URL input, enable/disable/delete, and JSON export/share. MediaHub token subscriptions, per-subscription ownership, ETag snapshots, automatic scheduled source refresh, and a dedicated restore workflow remain future work.
+This is not full TVBox compatibility. JavaScript and Spider/JAR metadata recognition does not mean those runtimes execute. No remote JS or JAR execution is enabled. A play ID is accepted only when it is already a direct HTTP(S) media URL; non-direct parser identifiers return an explicit unsupported-parser error. The Settings screen connects source import, URL input, enable/disable/delete, and JSON export/share. MediaHub token subscriptions, per-subscription ownership, ETag/304 conditional refresh, atomic snapshot persistence, failure-safe replacement, Settings subscription management, and startup local-snapshot-first refresh are implemented. Automatic scheduled source refresh and retry/backoff remain future work.
 
 ## IPTV and EPG
 
@@ -97,4 +99,4 @@ Remaining gaps include:
 - IPTV refresh, EPG matching, and real-stream regression suites.
 - Automated UI/navigation tests and physical phone, tablet, and Android TV/remote validation.
 
-Home currently loads enabled providers serially; bounded concurrency, per-site timeout, and snapshot-first rendering remain outstanding. No real-source end-to-end or physical-device validation is claimed by this document.
+Home currently loads enabled providers serially; bounded concurrency and per-site timeout remain outstanding. Home first renders from the locally persisted provider/site configuration, then refreshes enabled MediaHub subscriptions and reloads sections only after a successful update. No real-source end-to-end or physical-device validation is claimed by this document.
