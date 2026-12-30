@@ -61,10 +61,10 @@ class NetworkClient(
     suspend fun getText(
         address: String,
         maxBytes: Int,
-        readTimeoutMs: Int? = null,
-        accept: String = "*/*",
-        userAgent: String = "HeziPlayer/0.1",
-        accessPolicy: NetworkAccessPolicy = NetworkAccessPolicy.PUBLIC_ONLY
+        readTimeoutMs: Int?,
+        accept: String,
+        userAgent: String,
+        accessPolicy: NetworkAccessPolicy
     ): String {
         val response = getTextResponse(
             address = address,
@@ -80,15 +80,15 @@ class NetworkClient(
         return response.body ?: throw IOException("服务器返回空响应")
     }
 
-    suspend fun getTextResponse(
+    override suspend fun getTextResponse(
         address: String,
         maxBytes: Int,
         readTimeoutMs: Int? = null,
         accept: String = "*/*",
         userAgent: String = "HeziPlayer/0.1",
         accessPolicy: NetworkAccessPolicy = NetworkAccessPolicy.PUBLIC_ONLY,
-        requestHeaders: Map<String, String> = emptyMap(),
-        acceptedStatusCodes: Set<Int> = setOf(200)
+        requestHeaders: Map<String, String>,
+        acceptedStatusCodes: Set<Int>
     ): NetworkTextResponse {
         require(maxBytes > 0) { "maxBytes must be positive" }
         val uri = runCatching { URI(address) }.getOrNull()
