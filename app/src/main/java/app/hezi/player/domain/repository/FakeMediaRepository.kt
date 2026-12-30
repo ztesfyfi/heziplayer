@@ -33,6 +33,15 @@ class FakeMediaRepository : MediaRepository {
         MediaCategory("variety", "综艺", MediaKind.VARIETY)
     )
 
+    override suspend fun getCategoryItems(categoryId: String, page: Int): List<MediaItem> =
+        when (categoryId) {
+            "movie" -> items.filter { it.kind == MediaKind.MOVIE }
+            "series" -> items.filter { it.kind == MediaKind.SERIES }
+            "anime" -> items.filter { it.kind == MediaKind.ANIME }
+            "variety" -> items.filter { it.kind == MediaKind.VARIETY }
+            else -> emptyList()
+        }
+
     override suspend fun search(keyword: String): List<MediaItem> =
         if (keyword.isBlank()) emptyList()
         else items.filter { it.title.contains(keyword, ignoreCase = true) ||
