@@ -6,7 +6,7 @@ import app.hezi.player.data.local.entity.ConfigSnapshotEntity
 import app.hezi.player.data.local.entity.ConfigSubscriptionEntity
 import app.hezi.player.data.local.entity.TvBoxSiteEntity
 import app.hezi.player.data.network.NetworkAccessPolicy
-import app.hezi.player.data.network.NetworkClient
+import app.hezi.player.data.network.NetworkTextClient
 import app.hezi.player.domain.local.SavedTvBoxSite
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -29,7 +29,7 @@ sealed interface SubscriptionRefreshResult {
  */
 class MediaHubSubscriptionRepository(
     private val database: HeziDatabase,
-    private val networkClient: NetworkClient,
+    private val networkClient: NetworkTextClient,
     private val parser: TvBoxJsonConfigParser
 ) {
     private val subscriptions get() = database.configSubscriptionDao()
