@@ -1,6 +1,5 @@
 package app.hezi.player.ui.detail
 
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.hezi.player.domain.error.AppErrorCategory
@@ -8,6 +7,7 @@ import app.hezi.player.domain.error.AppErrorReporter
 import app.hezi.player.domain.local.LocalMediaStore
 import app.hezi.player.domain.local.SavedMedia
 import app.hezi.player.domain.model.MediaDetail
+import app.hezi.player.domain.model.MediaId
 import app.hezi.player.domain.repository.MediaRepository
 import app.hezi.player.ui.state.MediaScreenState
 import kotlinx.coroutines.CancellationException
@@ -55,13 +55,15 @@ class DetailViewModel(
             if (mutableIsFavorite.value) {
                 localStore.removeFavorite(media.id)
             } else {
-                val separator = media.id.indexOf(':')
-                if (separator <= 0 || separator == media.id.lastIndex) return@launch
+                val identity = MediaId.parse(media.id) ?: run {
+                    errorReporter.report(AppErrorCategory.STORAGE, "无法保存收藏：影片标识无效")
+                    return@launch
+                }
                 localStore.saveFavorite(
                     SavedMedia(
                         stableId = media.id,
-                        providerId = Uri.decode(media.id.substring(0, separator)),
-                        contentId = Uri.decode(media.id.substring(separator + 1)),
+                        providerId = identity.providerId,
+                        contentId = identity.contentId,
                         title = media.title,
                         posterUrl = media.posterUrl,
                         mediaKind = media.kind.name,
