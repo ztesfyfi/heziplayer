@@ -6,7 +6,7 @@ import app.hezi.player.data.local.entity.IptvSourceEntity
 import app.hezi.player.domain.model.IptvGroup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -30,7 +30,7 @@ class IptvSourceRepository(
     private val parser: IptvPlaylistParser,
     private val epgParser: XmlTvEpgParser
 ) {
-    fun observeSources(): Flow<List<IptvSourceSummary>> = dao.observeAll().mapLatest { rows ->
+    fun observeSources(): Flow<List<IptvSourceSummary>> = dao.observeAll().map { rows ->
         // Playlist parsing can be expensive for large IPTV lists; never do it on the UI thread.
         withContext(Dispatchers.Default) {
             rows.map { row ->
