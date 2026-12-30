@@ -33,12 +33,12 @@ interface NetworkTextClient {
     override suspend fun getTextResponse(
         address: String,
         maxBytes: Int,
-        readTimeoutMs: Int? = null,
-        accept: String = "*/*",
-        userAgent: String = "HeziPlayer/0.1",
-        accessPolicy: NetworkAccessPolicy = NetworkAccessPolicy.PUBLIC_ONLY,
-        requestHeaders: Map<String, String> = emptyMap(),
-        acceptedStatusCodes: Set<Int> = setOf(200)
+        readTimeoutMs: Int?,
+        accept: String,
+        userAgent: String,
+        accessPolicy: NetworkAccessPolicy,
+        requestHeaders: Map<String, String>,
+        acceptedStatusCodes: Set<Int>
     ): NetworkTextResponse
 }
 
