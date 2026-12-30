@@ -123,7 +123,7 @@ class IptvPlaylistParser {
 
     private fun parseAttributes(metadata: String): Map<String, String> {
         val result = linkedMapOf<String, String>()
-        val regex = Regex("""([A-Za-z0-9_-]+)="([^"]*)"|([A-Za-z0-9_-]+)=([^\\s]*)""")
+        val regex = Regex("""([A-Za-z0-9_-]+)="([^"]*)"|([A-Za-z0-9_-]+)=([^\s]*)""")
         regex.findAll(metadata).forEach { match ->
             val key = (match.groups[1]?.value ?: match.groups[3]?.value).orEmpty().lowercase()
             val value = match.groups[2]?.value ?: match.groups[4]?.value.orEmpty()
