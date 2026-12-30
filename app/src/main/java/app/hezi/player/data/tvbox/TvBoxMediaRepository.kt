@@ -51,7 +51,7 @@ class TvBoxMediaRepository(
                     MediaCategory(
                         id = mediaId(provider.providerId, category.id),
                         name = "${provider.displayName} · ${category.name}",
-                        kind = category.name.toMediaKind()
+                        kind = classifyTvBoxCategory(category.name)
                     )
                 }
             }.onFailure { report(it, "读取站点分类失败：${provider.displayName}") }.getOrDefault(emptyList())
@@ -145,15 +145,6 @@ class TvBoxMediaRepository(
         kind = kind
     )
 
-    private fun String.toMediaKind(): MediaKind {
-        val value = lowercase()
-        return when {
-            listOf("综艺", "真人秀").any(value::contains) -> MediaKind.VARIETY
-            listOf("动漫", "动画", "番剧").any(value::contains) -> MediaKind.ANIME
-            listOf("剧集", "电视剧", "连续剧", "短剧").any(value::contains) -> MediaKind.SERIES
-            else -> MediaKind.MOVIE
-        }
-    }
     private fun mediaId(providerId: String, contentId: String): String =
         MediaId(providerId, contentId).encoded
 
