@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -101,7 +102,7 @@ internal fun SettingsScreen() {
     val scope = rememberCoroutineScope()
     var configUrl by rememberSaveable { mutableStateOf("") }
     var subscriptionName by rememberSaveable { mutableStateOf("") }
-    var subscriptionUrl by rememberSaveable { mutableStateOf("") }
+    var subscriptionUrl by remember { mutableStateOf("") }
     var status by rememberSaveable { mutableStateOf("") }
     var webPlayerTemplate by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(preferences.webPlayerUrlTemplate) { webPlayerTemplate = preferences.webPlayerUrlTemplate }
