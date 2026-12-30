@@ -182,6 +182,22 @@ private fun HeziPlayerNavigation(
     val currentRoute = backStackEntry?.destination?.route
     val isPlayer = currentRoute == AppRoute.PLAYER
 
+    // Keep the selected top-level destination in sync when Back restores a saved tab.
+    // Detail and player routes intentionally do not replace the active tab selection.
+    LaunchedEffect(currentRoute) {
+        val destination = when (currentRoute) {
+            AppRoute.HOME,
+            AppRoute.IPTV,
+            AppRoute.MOVIES,
+            AppRoute.SERIES,
+            AppRoute.SEARCH,
+            AppRoute.LIBRARY,
+            AppRoute.SETTINGS -> AppRoute.destination(currentRoute)
+            else -> null
+        }
+        destination?.let(onDestinationSelected)
+    }
+
     val openDetail: (String) -> Unit = { itemId ->
         navController.navigate(AppRoute.detail(itemId))
     }
