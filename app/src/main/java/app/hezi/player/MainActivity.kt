@@ -40,6 +40,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
 import app.hezi.player.domain.error.AppErrorReporter
 import app.hezi.player.domain.model.IptvChannel
+import app.hezi.player.domain.model.MediaId
 import app.hezi.player.domain.model.MediaKind
 import app.hezi.player.domain.model.PlaybackUrl
 import app.hezi.player.domain.preferences.PlayerPreferences
@@ -187,7 +188,7 @@ private fun HeziPlayerNavigation(
     val openChannel: (IptvChannel) -> Unit = { channel ->
         onPlaybackSessionChange(
             createPlaybackSession(
-                "iptv:${channel.id}",
+                MediaId("iptv", channel.id).encoded,
                 channel.name,
                 channel.logoUrl,
                 channel.id,
@@ -309,7 +310,7 @@ private fun androidx.navigation.NavGraphBuilder.addAppDestinations(
         }
     }
 
-    Destination.entries.forEach(::addDestination)
+    Destination.entries.forEach { destination -> addDestination(destination) }
 
     composable(
         route = AppRoute.DETAIL,
