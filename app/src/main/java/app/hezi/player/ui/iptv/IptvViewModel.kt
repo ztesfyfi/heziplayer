@@ -84,6 +84,20 @@ class IptvViewModel(
         }
     }
 
+    fun importFromXtreamCodes(name: String, server: String, username: String, password: String) {
+        viewModelScope.launch {
+            try {
+                val imported = repository.importFromXtreamCodes(name, server, username, password)
+                mutableStatus.value = "Xtream Codes 导入成功：" + imported.channelCount + " 个频道"
+                selectSource(imported.id)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                mutableStatus.value = error.message ?: "Xtream Codes 导入失败"
+                errorReporter.report(AppErrorCategory.NETWORK, "Xtream Codes 导入失败", error)
+            }
+        }
+    }
     fun importEpgFromUrl(sourceId: String, address: String) {
         viewModelScope.launch {
             try {
