@@ -479,9 +479,22 @@ private fun SettingsCard(title: String, description: String) {
 private fun DetailScreen(itemId: String, twoPane: Boolean, onBack: () -> Unit) {
     val viewModel: DetailViewModel = koinViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val isFavorite by viewModel.isFavorite.collectAsStateWithLifecycle()
     LaunchedEffect(itemId) { viewModel.load(itemId) }
 
-    Text("‹  返回", color = Accent, modifier = Modifier.clickable(onClick = onBack).focusable())
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("‹  返回", color = Accent, modifier = Modifier.clickable(onClick = onBack).focusable())
+        Text(
+            if (isFavorite) "♥ 已收藏" else "＋ 收藏",
+            color = if (isFavorite) Accent else TextMain,
+            modifier = Modifier.clickable(onClick = viewModel::toggleFavorite).focusable()
+                .background(SurfaceBg, RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 8.dp)
+        )
+    }
     Spacer(Modifier.height(18.dp))
     when (val current = state) {
         MediaScreenState.Loading -> EmptyState("正在加载详情", "正在读取影片元数据和播放线路。")
