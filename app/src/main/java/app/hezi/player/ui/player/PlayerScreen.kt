@@ -139,6 +139,12 @@ internal fun PlayerScreen(
                 persist(latestState.positionMs, latestState.durationMs)
                 // The screen owns the active viewing session. Release the stream and decoder
                 // resources after the final progress write; the next visit resumes from Room.
+
+                coordinator.stop()
+            }
+        }
+    }
+
     LaunchedEffect(state.playbackEnded, activeSession.episodeId, preferences.autoPlayNextEpisode) {
         if (!state.playbackEnded || !preferences.autoPlayNextEpisode) return@LaunchedEffect
         if (handledEndEpisodeId == activeSession.episodeId) return@LaunchedEffect
@@ -165,10 +171,6 @@ internal fun PlayerScreen(
         }
     }
 
-                coordinator.stop()
-            }
-        }
-    }
 
     Column(
         Modifier.fillMaxSize().padding(16.dp),
