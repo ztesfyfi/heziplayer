@@ -11,6 +11,7 @@ interface PlaybackCoordinator {
     fun resume()
     fun seekTo(positionMs: Long)
     fun setPlaybackSpeed(speed: Float)
+    fun setSubtitlesEnabled(enabled: Boolean)
     fun selectTrack(type: PlaybackTrackType, trackId: String?)
     fun stop()
     fun release()
