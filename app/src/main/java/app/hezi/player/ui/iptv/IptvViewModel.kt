@@ -55,7 +55,7 @@ class IptvViewModel(
     fun importFromUrl(name: String, address: String, format: IptvFormat) {
         viewModelScope.launch {
             try {
-                val imported = repository.importFromHttpsUrl(name, address, format)
+                val imported = repository.importFromUrl(name, address, format)
                 mutableStatus.value = "已导入 " + imported.name + "：" + imported.groupCount +
                     " 个分组，" + imported.channelCount + " 个频道"
                 selectSource(imported.id)
@@ -126,7 +126,7 @@ class IptvViewModel(
     fun importEpgFromUrl(sourceId: String, address: String) {
         viewModelScope.launch {
             try {
-                val guide = repository.importEpgFromHttpsUrl(sourceId, address)
+                val guide = repository.importEpgFromUrl(sourceId, address)
                 if (mutableSelectedSourceId.value == sourceId) {
                     mutableEpgGuide.value = guide
                     mutableGroups.value = EpgChannelMatcher.attachMissingIds(mutableGroups.value, guide.channelNames)
