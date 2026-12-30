@@ -33,6 +33,7 @@ import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import app.hezi.player.domain.error.AppErrorReporter
 import app.hezi.player.domain.model.IptvChannel
 import app.hezi.player.domain.model.MediaId
+import app.hezi.player.domain.model.MediaKind
 import app.hezi.player.domain.model.PlaybackUrl
 import app.hezi.player.ui.components.EmptyState
 import app.hezi.player.ui.detail.DetailScreen
@@ -225,8 +226,8 @@ private fun DestinationScreen(
     when (destination) {
         Destination.HOME -> HomeScreen(onOpenDetail)
         Destination.IPTV -> IptvScreen(onPlayChannel)
-        Destination.MOVIES -> BrowseScreen("电影", "从已启用的 TVBox 站点聚合电影内容。", onOpenDetail)
-        Destination.SERIES -> BrowseScreen("剧集", "剧集、综艺与动漫将由 TVBox 站点提供。", onOpenDetail)
+        Destination.MOVIES -> BrowseScreen("电影", "从已启用的 TVBox 站点聚合电影内容。", MediaKind.MOVIE, onOpenDetail)
+        Destination.SERIES -> BrowseScreen("剧集", "聚合剧集、综艺与动漫分类及内容。", MediaKind.SERIES, onOpenDetail)
         Destination.SEARCH -> SearchScreen(searchText, onSearchChange, onOpenDetail)
         Destination.LIBRARY -> LibraryScreen(onOpenDetail)
         Destination.SETTINGS -> SettingsScreen()
