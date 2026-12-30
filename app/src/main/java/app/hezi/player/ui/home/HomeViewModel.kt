@@ -40,13 +40,25 @@ class HomeViewModel(
                 }
 
                 // Render persisted local sites first; refresh subscriptions after the first state is published.
-                val refreshResults = subscriptions.refreshEnabled()
+                val refreshResults = try {
+                    subscriptions.refreshEnabled()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Throwable) {
+                    emptyMap()
+                }
                 if (refreshResults.values.any { it is SubscriptionRefreshResult.Updated }) {
-                    val refreshedSections = repository.getHomeSections()
-                    mutableState.value = if (refreshedSections.isEmpty()) {
-                        MediaScreenState.Empty
-                    } else {
-                        MediaScreenState.Content(refreshedSections)
+                    try {
+                        val refreshedSections = repository.getHomeSections()
+                        mutableState.value = if (refreshedSections.isEmpty()) {
+                            MediaScreenState.Empty
+                        } else {
+                            MediaScreenState.Content(refreshedSections)
+                        }
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Throwable) {
+                        // Keep the already-rendered local-snapshot-backed content on refresh errors.
                     }
                 }
             } catch (error: CancellationException) {
