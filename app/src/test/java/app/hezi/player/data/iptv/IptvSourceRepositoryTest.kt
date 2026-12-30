@@ -21,6 +21,9 @@ class IptvSourceRepositoryTest {
         override suspend fun setEnabled(id: String, enabled: Boolean, updatedAt: Long) {
             rows[id]?.let { rows[id] = it.copy(enabled = enabled, updatedAtEpochMs = updatedAt) }
         }
+        override suspend fun updateEpg(id: String, content: String, updatedAt: Long) {
+            rows[id]?.let { rows[id] = it.copy(epgContent = content, epgUpdatedAtEpochMs = updatedAt) }
+        }
         override suspend fun remove(id: String) { rows.remove(id) }
     }
 
