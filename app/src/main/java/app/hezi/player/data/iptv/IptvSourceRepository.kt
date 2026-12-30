@@ -9,9 +9,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
 import java.security.MessageDigest
+import javax.net.ssl.HttpsURLConnection
 
 data class IptvSourceSummary(
     val id: String,
@@ -51,24 +53,7 @@ class IptvSourceRepository(
     }
 
     suspend fun importFromHttpsUrl(name: String, address: String, format: IptvFormat): IptvSourceSummary {
-        val uri = runCatching { URI(address) }.getOrNull()
-        require(uri?.scheme.equals("https", true) && !uri?.host.isNullOrBlank() && uri?.rawUserInfo == null) {
-            "远程 IPTV 配置仅接受有效 HTTPS 地址；HTTP 播放列表请下载后从文件导入。"
-        }
-        val content = withContext(Dispatchers.IO) {
-            val connection = URL(address).openConnection().apply {
-                connectTimeout = 10_000
-                readTimeout = 20_000
-                setRequestProperty("User-Agent", "HeziPlayer/0.1")
-            }
-            try {
-                connection.getInputStream().bufferedReader(Charsets.UTF_8).use { it.readText() }
-            } catch (error: IOException) {
-                throw IOException("下载 IPTV 播放列表失败：" + error.message, error)
-            } finally {
-                (connection as? java.net.HttpURLConnection)?.disconnect()
-            }
-        }
+        val content = fetchHttpsText(address, "下载 IPTV 播放列表失败", 20_000)
         return importPlaylist(name, format, content)
     }
 
@@ -98,13 +83,13 @@ class IptvSourceRepository(
             .appendQueryParameter("type", "m3u_plus")
             .appendQueryParameter("output", "m3u8")
             .build().toString()
-        val playlist = fetchHttpsText(playlistUrl)
-        // Credentials are used only for this download and are never persisted.
+        val playlist = fetchHttpsText(playlistUrl, "下载 Xtream Codes 播放列表失败", 30_000)
+        // Credentials are used only for this HTTPS request and are never persisted.
         return importPlaylist(name, IptvFormat.M3U, playlist)
     }
 
     suspend fun importEpgFromHttpsUrl(sourceId: String, address: String): EpgGuide {
-        val content = fetchHttpsText(address)
+        val content = fetchHttpsText(address, "下载 XMLTV 节目单失败", 30_000)
         val guide = epgParser.parse(content)
         require(guide.programmes.isNotEmpty()) { "XMLTV 文件中没有有效节目数据" }
         dao.updateEpg(sourceId, content, System.currentTimeMillis())
@@ -117,26 +102,32 @@ class IptvSourceRepository(
         return epgParser.parse(content)
     }
 
-    private suspend fun fetchHttpsText(address: String): String {
+    private suspend fun fetchHttpsText(address: String, failureMessage: String, readTimeoutMs: Int): String {
         val uri = runCatching { URI(address) }.getOrNull()
         require(uri?.scheme.equals("https", true) && !uri?.host.isNullOrBlank() && uri?.rawUserInfo == null) {
-            "EPG 远程地址仅接受有效 HTTPS URL"
+            "远程地址仅接受有效 HTTPS URL，且不能在 URL 中嵌入账号密码"
         }
         return withContext(Dispatchers.IO) {
-            val connection = URL(address).openConnection().apply {
-                connectTimeout = 10_000
-                readTimeout = 30_000
-                setRequestProperty("User-Agent", "HeziPlayer/0.1")
-            }
+            val connection = URL(address).openConnection() as? HttpsURLConnection
+                ?: throw IOException("远程地址不是 HTTPS 连接")
+            connection.connectTimeout = 10_000
+            connection.readTimeout = readTimeoutMs
+            connection.instanceFollowRedirects = false
+            connection.setRequestProperty("User-Agent", "HeziPlayer/0.1")
             try {
-                connection.getInputStream().bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val status = connection.responseCode
+                if (status !in 200..299) {
+                    throw IOException("$failureMessage：HTTP $status（不跟随重定向以保护账号凭据）")
+                }
+                connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             } catch (error: IOException) {
-                throw IOException("下载 XMLTV 节目单失败：" + error.message, error)
+                throw IOException("$failureMessage：${error.message}", error)
             } finally {
-                (connection as? java.net.HttpURLConnection)?.disconnect()
+                connection.disconnect()
             }
         }
     }
+
     suspend fun setEnabled(id: String, enabled: Boolean) {
         dao.setEnabled(id, enabled, System.currentTimeMillis())
     }
