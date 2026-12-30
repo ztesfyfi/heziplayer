@@ -1,14 +1,15 @@
 package app.hezi.player.data.tvbox
 
 import java.net.URI
-import org.json.JSONObject
 import java.security.MessageDigest
+import org.json.JSONObject
 
 class TvBoxJsonConfigParser {
     fun parse(json: String): TvBoxConfigImportResult {
         val root = runCatching { JSONObject(json) }
             .getOrElse { throw IllegalArgumentException("配置不是有效的 JSON 对象", it) }
         val sites = root.optJSONArray("sites")
+            ?: root.optJSONObject("data")?.optJSONArray("sites")
             ?: throw IllegalArgumentException("配置中没有 sites 数组")
 
         val imported = mutableListOf<TvBoxSiteConfig>()
@@ -23,6 +24,10 @@ class TvBoxJsonConfigParser {
             val api = site.optString("api").trim()
             val id = site.optString("key").trim().ifBlank { stableId(api.ifBlank { "$name#$index" }) }
             val type = site.optInt("type", 1)
+            val ext = site.opt("ext")?.takeUnless { it == JSONObject.NULL }?.let {
+                if (it is String) it else it.toString()
+            }?.takeIf(String::isNotBlank)
+            val jar = site.optString("jar").takeIf(String::isNotBlank)
             val uri = runCatching { URI(api) }.getOrNull()
             val validUrl = uri != null &&
                 (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) &&
@@ -31,22 +36,59 @@ class TvBoxJsonConfigParser {
             when {
                 name.isBlank() -> rejected += "第 ${index + 1} 个站点缺少 name"
                 !validUrl -> rejected += "$name：api 必须是有效的 HTTP(S) 地址"
-                type != 1 -> rejected += "$name：暂不支持站点类型 $type（当前仅支持 type=1 JSON API）"
-                else -> imported += TvBoxSiteConfig(
-                    id = id,
-                    name = name,
-                    api = api,
-                    type = type,
-                    searchable = site.optBoolean("searchable", true),
-                    quickSearch = site.optBoolean("quickSearch", true),
-                    enabled = site.optBoolean("enabled", true)
-                )
+                else -> {
+                    val runtime = classify(type, api, jar)
+                    imported += TvBoxSiteConfig(
+                        id = id,
+                        name = name,
+                        api = api,
+                        type = type,
+                        searchable = site.flag("searchable", true),
+                        quickSearch = site.flag("quickSearch", true),
+                        enabled = site.flag("enabled", true) && runtime == TvBoxRuntimeKind.MACCMS_JSON,
+                        runtimeKind = runtime,
+                        ext = ext,
+                        jar = jar,
+                        unsupportedReason = when (runtime) {
+                            TvBoxRuntimeKind.JAVASCRIPT -> "已识别 JavaScript API；安全运行环境尚未实现"
+                            TvBoxRuntimeKind.SPIDER_JAR -> "已识别 Spider/JAR；出于安全原因暂不执行外部字节码"
+                            TvBoxRuntimeKind.UNSUPPORTED -> "站点类型 $type 暂不支持"
+                            TvBoxRuntimeKind.MACCMS_JSON -> null
+                        }
+                    )
+                }
             }
         }
         if (imported.isEmpty()) {
-            throw IllegalArgumentException(rejected.firstOrNull() ?: "配置中没有可用的 JSON API 站点")
+            throw IllegalArgumentException(rejected.firstOrNull() ?: "配置中没有可识别的站点")
         }
         return TvBoxConfigImportResult(imported.distinctBy { it.id }, rejected)
+    }
+
+    private fun JSONObject.flag(key: String, default: Boolean): Boolean {
+        if (!has(key) || isNull(key)) return default
+        return when (val value = opt(key)) {
+            is Boolean -> value
+            is Number -> value.toInt() != 0
+            is String -> when (value.trim().lowercase()) {
+                "1", "true", "yes", "on" -> true
+                "0", "false", "no", "off", "" -> false
+                else -> default
+            }
+            else -> default
+        }
+    }
+
+    private fun classify(type: Int, api: String, jar: String?): TvBoxRuntimeKind {
+        val apiPath = runCatching { URI(api).path.orEmpty() }.getOrDefault(api).lowercase()
+        return when {
+            !jar.isNullOrBlank() || apiPath.endsWith(".jar") || type == 3 ->
+                TvBoxRuntimeKind.SPIDER_JAR
+            apiPath.endsWith(".js") || type == 2 ->
+                TvBoxRuntimeKind.JAVASCRIPT
+            type == 1 -> TvBoxRuntimeKind.MACCMS_JSON
+            else -> TvBoxRuntimeKind.UNSUPPORTED
+        }
     }
 
     private fun stableId(value: String): String {

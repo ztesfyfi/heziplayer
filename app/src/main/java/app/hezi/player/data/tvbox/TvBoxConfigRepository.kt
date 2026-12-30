@@ -28,12 +28,22 @@ class TvBoxConfigRepository(
                 id = site.id,
                 name = site.name,
                 baseUrl = site.api,
-                apiType = "MACCMS_JSON",
+                apiType = when (site.runtimeKind) {
+                    TvBoxRuntimeKind.MACCMS_JSON -> "MACCMS_JSON"
+                    TvBoxRuntimeKind.JAVASCRIPT -> "TVBOX_JS"
+                    TvBoxRuntimeKind.SPIDER_JAR -> "TVBOX_SPIDER_JAR"
+                    TvBoxRuntimeKind.UNSUPPORTED -> "TVBOX_UNSUPPORTED"
+                },
                 enabled = site.enabled,
                 sortOrder = index,
                 optionsJson = JSONObject()
+                    .put("rawType", site.type)
                     .put("searchable", site.searchable)
                     .put("quickSearch", site.quickSearch)
+                    .put("ext", site.ext)
+                    .put("jar", site.jar)
+                    .put("runtimeKind", site.runtimeKind.name)
+                    .put("unsupportedReason", site.unsupportedReason)
                     .toString(),
                 updatedAtEpochMs = now
             )
@@ -79,18 +89,20 @@ class TvBoxConfigRepository(
     suspend fun exportJson(): String {
         val sites = localStore.observeTvBoxSites().first()
         val array = JSONArray()
-        sites.filter { it.apiType == "MACCMS_JSON" }.forEach { site ->
+        sites.forEach { site ->
             val options = runCatching { JSONObject(site.optionsJson) }.getOrDefault(JSONObject())
-            array.put(
-                JSONObject()
-                    .put("key", site.id)
-                    .put("name", site.name)
-                    .put("api", site.baseUrl)
-                    .put("type", 1)
-                    .put("searchable", options.optBoolean("searchable", true))
-                    .put("quickSearch", options.optBoolean("quickSearch", true))
-                    .put("enabled", site.enabled)
-            )
+            val rawType = options.optInt("rawType", if (site.apiType == "MACCMS_JSON") 1 else 0)
+            val row = JSONObject()
+                .put("key", site.id)
+                .put("name", site.name)
+                .put("api", site.baseUrl)
+                .put("type", rawType)
+                .put("searchable", options.optBoolean("searchable", true))
+                .put("quickSearch", options.optBoolean("quickSearch", true))
+                .put("enabled", site.enabled)
+            options.optString("ext").takeIf(String::isNotBlank)?.let { row.put("ext", it) }
+            options.optString("jar").takeIf(String::isNotBlank)?.let { row.put("jar", it) }
+            array.put(row)
         }
         return JSONObject().put("sites", array).toString(2)
     }
