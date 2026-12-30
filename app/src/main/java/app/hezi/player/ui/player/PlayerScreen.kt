@@ -81,12 +81,40 @@ internal fun PlayerScreen(
     val latestPreferences by rememberUpdatedState(preferences)
     val state by coordinator.state.collectAsStateWithLifecycle()
     val latestState by rememberUpdatedState(state)
+    val latestActiveSession by rememberUpdatedState(activeSession)
     var seekPreview by remember(session) { mutableStateOf<Float?>(null) }
 
     LaunchedEffect(preferences.playbackSpeed, preferences.subtitlesEnabled, preferences.preferredQuality) {
         coordinator.setPlaybackSpeed(preferences.playbackSpeed)
         coordinator.setSubtitlesEnabled(preferences.subtitlesEnabled)
         coordinator.setPreferredQuality(preferences.preferredQuality)
+    }
+
+    suspend fun persistProgress(
+        sessionToPersist: PlaybackSession,
+        positionMs: Long,
+        durationMs: Long
+    ) {
+        if (!latestPreferences.rememberPlaybackPosition || durationMs <= 0L) return
+        val identity = MediaId.parse(sessionToPersist.mediaStableId)
+            ?: MediaId("local", sessionToPersist.mediaStableId)
+        runCatching {
+            localStore.saveProgress(
+                WatchProgress(
+                    stableId = sessionToPersist.mediaStableId,
+                    providerId = identity.providerId,
+                    contentId = identity.contentId,
+                    title = sessionToPersist.title,
+                    posterUrl = sessionToPersist.posterUrl,
+                    episodeId = sessionToPersist.episodeId,
+                    episodeTitle = sessionToPersist.episodeTitle,
+                    positionMs = positionMs.coerceIn(0L, durationMs),
+                    durationMs = durationMs,
+                    completed = positionMs >= durationMs - 15_000L,
+                    updatedAtEpochMs = System.currentTimeMillis()
+                )
+            )
+        }.onFailure { errorReporter.report(AppErrorCategory.STORAGE, "保存观看进度失败", it) }
     }
 
     LaunchedEffect(activeSession) {
@@ -105,42 +133,20 @@ internal fun PlayerScreen(
         coordinator.setSubtitlesEnabled(preferences.subtitlesEnabled)
         coordinator.setPreferredQuality(preferences.preferredQuality)
 
-        suspend fun persist(positionMs: Long, durationMs: Long) {
-            if (!latestPreferences.rememberPlaybackPosition) return
-            val identity = MediaId.parse(activeSession.mediaStableId) ?: MediaId("local", activeSession.mediaStableId)
-            if (durationMs <= 0L) return
-            runCatching {
-                localStore.saveProgress(
-                    WatchProgress(
-                        stableId = activeSession.mediaStableId,
-                        providerId = identity.providerId,
-                        contentId = identity.contentId,
-                        title = activeSession.title,
-                        posterUrl = activeSession.posterUrl,
-                        episodeId = activeSession.episodeId,
-                        episodeTitle = activeSession.episodeTitle,
-                        positionMs = positionMs.coerceIn(0L, durationMs),
-                        durationMs = durationMs,
-                        completed = positionMs >= durationMs - 15_000L,
-                        updatedAtEpochMs = System.currentTimeMillis()
-                    )
-                )
-            }.onFailure { errorReporter.report(AppErrorCategory.STORAGE, "保存观看进度失败", it) }
-        }
-
         try {
             while (true) {
                 delay(5_000)
                 val snapshot = coordinator.state.value
-                persist(snapshot.positionMs, snapshot.durationMs)
+                persistProgress(activeSession, snapshot.positionMs, snapshot.durationMs)
             }
         } finally {
             withContext(NonCancellable) {
-                persist(latestState.positionMs, latestState.durationMs)
-                // The screen owns the active viewing session. Release the stream and decoder
-                // resources after the final progress write; the next visit resumes from Room.
-
-                coordinator.stop()
+                // A session handoff cancels this effect. Do not let the old effect stop the
+                // decoder after the next episode has already started.
+                if (latestActiveSession == activeSession) {
+                    persistProgress(activeSession, latestState.positionMs, latestState.durationMs)
+                    coordinator.stop()
+                }
             }
         }
     }
@@ -154,6 +160,8 @@ internal fun PlayerScreen(
         val nextEpisode = activeSession.episodes.getOrNull(nextIndex) ?: return@LaunchedEffect
         try {
             val nextUrl = mediaRepository.resolvePlaybackUrl(nextEpisode.id)
+            val endedState = coordinator.state.value
+            persistProgress(activeSession, endedState.positionMs, endedState.durationMs)
             activeSession = activeSession.copy(
                 episodeId = nextEpisode.id,
                 episodeTitle = nextEpisode.title,
