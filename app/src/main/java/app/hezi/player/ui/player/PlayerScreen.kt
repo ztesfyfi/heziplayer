@@ -113,7 +113,9 @@ internal fun PlayerScreen(
         } finally {
             withContext(NonCancellable) {
                 persist(latestState.positionMs, latestState.durationMs)
-                coordinator.pause()
+                // The screen owns the active viewing session. Release the stream and decoder
+                // resources after the final progress write; the next visit resumes from Room.
+                coordinator.stop()
             }
         }
     }
