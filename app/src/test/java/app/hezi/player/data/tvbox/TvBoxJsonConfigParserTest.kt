@@ -20,6 +20,29 @@ class TvBoxJsonConfigParserTest {
 
         assertEquals(listOf("secure", "legacy"), result.imported.map { it.id })
         assertTrue(result.rejected.isEmpty())
+        assertEquals(2, result.runnableCount)
+    }
+
+    @Test
+    fun recognizesJavascriptSpiderAndJarWithoutExecutingThem() {
+        val result = parser.parse(
+            """{"sites":[
+                {"key":"js","name":"JS API","api":"https://example.com/provider.js","type":1},
+                {"key":"spider","name":"Spider","api":"https://example.com/spider","type":3,"ext":"https://example.com/ext.json"},
+                {"key":"jar","name":"Jar Spider","api":"https://example.com/api","type":1,"jar":"https://example.com/spider.jar"}
+            ]}"""
+        )
+
+        assertEquals(
+            listOf(TvBoxRuntimeKind.JAVASCRIPT, TvBoxRuntimeKind.SPIDER_JAR, TvBoxRuntimeKind.SPIDER_JAR),
+            result.imported.map { it.runtimeKind }
+        )
+        assertTrue(result.imported.none { it.enabled })
+        assertEquals(0, result.runnableCount)
+        assertEquals(3, result.pendingRuntimeCount)
+        assertTrue(result.imported.all { !it.unsupportedReason.isNullOrBlank() })
+        assertEquals("https://example.com/ext.json", result.imported[1].ext)
+        assertEquals("https://example.com/spider.jar", result.imported[2].jar)
     }
 
     @Test
@@ -27,13 +50,15 @@ class TvBoxJsonConfigParserTest {
         val result = parser.parse(
             """{"sites":[
                 {"name":"No scheme","api":"example.com/api"},
-                {"name":"Unsupported","api":"https://unsupported.example/api","type":3},
+                {"name":"Unsupported","api":"https://unsupported.example/api","type":9},
                 {"name":"Valid","api":"https://valid.example/api","type":1}
             ]}"""
         )
 
-        assertEquals(listOf("Valid"), result.imported.map { it.name })
-        assertEquals(2, result.rejected.size)
+        assertEquals(listOf("Unsupported", "Valid"), result.imported.map { it.name })
+        assertEquals(TvBoxRuntimeKind.UNSUPPORTED, result.imported.first().runtimeKind)
+        assertFalse(result.imported.first().enabled)
+        assertEquals(1, result.rejected.size)
     }
 
     @Test
