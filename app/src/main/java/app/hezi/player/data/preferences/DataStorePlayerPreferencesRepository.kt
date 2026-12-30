@@ -36,7 +36,8 @@ class DataStorePlayerPreferencesRepository(
             subtitlesEnabled = values[Keys.subtitlesEnabled] ?: true,
             subtitleScale = (values[Keys.subtitleScale] ?: 1.0f).coerceIn(0.5f, 2.0f),
             rememberPlaybackPosition = values[Keys.rememberPlaybackPosition] ?: true,
-            autoPlayNextEpisode = values[Keys.autoPlayNextEpisode] ?: true
+            autoPlayNextEpisode = values[Keys.autoPlayNextEpisode] ?: true,
+            webPlayerUrlTemplate = values[Keys.webPlayerUrlTemplate] ?: ""
         )
     }
 
@@ -49,7 +50,8 @@ class DataStorePlayerPreferencesRepository(
                 subtitlesEnabled = values[Keys.subtitlesEnabled] ?: true,
                 subtitleScale = (values[Keys.subtitleScale] ?: 1.0f).coerceIn(0.5f, 2.0f),
                 rememberPlaybackPosition = values[Keys.rememberPlaybackPosition] ?: true,
-                autoPlayNextEpisode = values[Keys.autoPlayNextEpisode] ?: true
+                autoPlayNextEpisode = values[Keys.autoPlayNextEpisode] ?: true,
+                webPlayerUrlTemplate = values[Keys.webPlayerUrlTemplate] ?: ""
             )
             val next = transform(current)
             values[Keys.defaultEngine] = next.defaultEngine
@@ -59,6 +61,7 @@ class DataStorePlayerPreferencesRepository(
             values[Keys.subtitleScale] = next.subtitleScale.coerceIn(0.5f, 2.0f)
             values[Keys.rememberPlaybackPosition] = next.rememberPlaybackPosition
             values[Keys.autoPlayNextEpisode] = next.autoPlayNextEpisode
+            values[Keys.webPlayerUrlTemplate] = next.webPlayerUrlTemplate
         }
     }
 
@@ -70,5 +73,6 @@ class DataStorePlayerPreferencesRepository(
         val subtitleScale = floatPreferencesKey("subtitle_scale")
         val rememberPlaybackPosition = booleanPreferencesKey("remember_playback_position")
         val autoPlayNextEpisode = booleanPreferencesKey("auto_play_next_episode")
+        val webPlayerUrlTemplate = stringPreferencesKey("web_player_url_template")
     }
 }
