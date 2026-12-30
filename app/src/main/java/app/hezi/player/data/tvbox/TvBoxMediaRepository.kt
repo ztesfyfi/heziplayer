@@ -108,7 +108,7 @@ class TvBoxMediaRepository(
                     )
                 }
             )
-        }.onFailure { report(it, "读取影片详情失败") }.getOrNull()
+        }.onFailure { report(it, "读取影片详情失败") }.getOrThrow()
     }
 
     override suspend fun resolvePlaybackUrl(episodeId: String): PlaybackUrl {
