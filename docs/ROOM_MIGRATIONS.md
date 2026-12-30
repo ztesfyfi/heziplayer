@@ -13,7 +13,7 @@ The current database schema is version 3.
 
 - Keep exported Room schema JSON for every released database version under `app/schemas`.
 - Run migration tests from each supported historical version to the current version.
-- Verify favorites, watch progress, TVBox sites, IPTV playlists, and EPG data survive upgrades.
+- Verify version-1 favorites, watch progress, and TVBox sites survive the 1-to-3 upgrade. IPTV sources were introduced in version 2, so the v1 fixture cannot contain legacy IPTV rows; verify the migrated table accepts a playlist and that the v3 EPG columns are readable and writable.
 - Do not change entities or queries without incrementing the database version, adding an explicit migration, and testing it against the previous exported schema.
 - Do not hand-author exported schema JSON. Generate it with the project's pinned Gradle/KSP toolchain and commit the generated files.
 
