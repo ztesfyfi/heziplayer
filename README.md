@@ -32,7 +32,7 @@ IPTV is a separate capability and will support user-provided M3U/M3U8, TXT, and 
 - Compact phone bottom navigation; Medium/Expanded navigation rail; Android TV rail override.
 - TV/tablet two-pane Detail scaffold for Expanded windows.
 - Visible focus border and focus scaling for navigation and showcase cards.
-- Home, Movies, Series, Search, Library, and Settings destinations.
+- Current destinations: Home, Movies, Series, Search, Library, and Settings. IPTV Live TV is reserved as a separate first-level destination in the product architecture and will be added after VOD playback stabilizes.
 - Shared media domain models and repository contract.
 - Shared Loading / Empty / Error / Content state contract.
 - Room persistence for favorites, watch progress and TVBox site configurations; DataStore playback preferences.
@@ -42,7 +42,7 @@ IPTV is a separate capability and will support user-provided M3U/M3U8, TXT, and 
 - Unified playback request contract for native streams and WebView pages.
 - GitHub Actions debug APK build workflow.
 
-The Home, Search, Detail, Library and Settings screens are connected to the real TVBox repository, Room store and DataStore preferences. Navigation components and theme color tokens have begun moving out of MainActivity. The first provider supports type=1 MacCMS-style JSON APIs and direct HTTP(S) play URLs only. TVBox JS/Spider/custom parser compatibility, Media3/WebView playback, IPTV parsing, poster loading, full Navigation Compose back stack and physical-device validation remain incomplete. Physical phone/tablet/Android TV validation remains outstanding. See [Data Layer Status](docs/DATA_LAYER.md). Placeholder cards are UI scaffolding, not bundled content.
+The Home, Search, Detail, Library and Settings screens are connected to the real TVBox repository, Room store and DataStore preferences. Navigation components and theme color tokens have begun moving out of MainActivity. The first provider supports type=1 MacCMS-style JSON APIs and direct HTTP(S) play URLs only. TVBox JS/Spider/custom parser compatibility, Media3/WebView playback, IPTV parsing and its first-level navigation destination, poster loading, full Navigation Compose back stack and physical-device validation remain incomplete. Global error events are now shown through an app-wide Snackbar; Library and playback-preference storage failures are reported instead of silently escaping. Physical phone/tablet/Android TV validation remains outstanding. See [Data Layer Status](docs/DATA_LAYER.md). Placeholder cards are UI scaffolding, not bundled content.
 
 ## Architecture
 
@@ -95,9 +95,9 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`
 - Implement Media3 direct-stream playback, retry, and alternate-line fallback.
 - Persist resume position, favorites, and history using stable source/provider + content identity.
 
-### P1 — Native playback, then IPTV live TV
-- Implement Media3 playback and persist progress/history end-to-end.
-- Add IPTV as a first-level destination after the VOD playback flow is stable: M3U/M3U8 and TXT first, then Xtream Codes and XMLTV EPG.
+### P1 — IPTV live TV (first-level product destination)
+- Keep IPTV architecturally independent from TVBox VOD and reserve a dedicated first-level navigation destination.
+- Implement the IPTV destination after the VOD Media3 playback flow is stable: M3U/M3U8 and TXT first, then Xtream Codes and XMLTV EPG.
 
 ### P2 — Advanced capabilities
 - Local files, SMB/WebDAV, picture-in-picture, external player handoff.
