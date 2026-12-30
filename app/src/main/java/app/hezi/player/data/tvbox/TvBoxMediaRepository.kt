@@ -6,9 +6,7 @@ import app.hezi.player.domain.error.AppErrorReporter
 import app.hezi.player.domain.model.Episode
 import app.hezi.player.domain.model.MediaCategory
 import app.hezi.player.domain.model.MediaDetail
-import app.hezi.player.domain.model.MediaIdentity
 import app.hezi.player.domain.model.MediaItem
-import app.hezi.player.domain.model.MediaKind
 import app.hezi.player.domain.model.PlaySource
 import app.hezi.player.domain.model.PlaybackUrl
 import app.hezi.player.domain.repository.MediaRepository
@@ -16,6 +14,8 @@ import app.hezi.player.domain.repository.MediaSection
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 class TvBoxMediaRepository(
     private val providerFactory: TvBoxProviderFactory,
@@ -24,16 +24,20 @@ class TvBoxMediaRepository(
     override suspend fun getHomeSections(): List<MediaSection> {
         val providers = providerFactory.createEnabled()
         return providers.flatMap { provider ->
-            runCatching {
-                provider.loadCategories().take(3).mapNotNull { category ->
+            val categories = runCatching { provider.loadCategories().take(3) }
+                .onFailure { report(it, "加载站点分类失败：${provider.displayName}") }
+                .getOrDefault(emptyList())
+            categories.mapNotNull { category ->
+                runCatching {
                     val items = provider.loadCategory(category.id, page = 1).map { it.toDomain(provider.providerId) }
                     if (items.isEmpty()) null else MediaSection(
                         id = "${provider.providerId}:${category.id}",
                         title = "${provider.displayName} · ${category.name}",
                         items = items
                     )
-                }
-            }.onFailure { report(it, "加载站点分类失败：${provider.displayName}") }.getOrDefault(emptyList())
+                }.onFailure { report(it, "加载分类内容失败：${provider.displayName} / ${category.name}") }
+                    .getOrNull()
+            }
         }
     }
 
@@ -54,12 +58,15 @@ class TvBoxMediaRepository(
     override suspend fun search(keyword: String): List<MediaItem> {
         if (keyword.isBlank()) return emptyList()
         val providers = providerFactory.createEnabled()
+        val semaphore = Semaphore(permits = 4)
         val results = coroutineScope {
             providers.map { provider ->
                 async {
-                    runCatching { provider.search(keyword).map { it.toDomain(provider.providerId) } }
-                        .onFailure { report(it, "站点搜索失败：${provider.displayName}") }
-                        .getOrDefault(emptyList())
+                    semaphore.withPermit {
+                        runCatching { provider.search(keyword).map { it.toDomain(provider.providerId) } }
+                            .onFailure { report(it, "站点搜索失败：${provider.displayName}") }
+                            .getOrDefault(emptyList())
+                    }
                 }
             }.awaitAll()
         }.flatten()
