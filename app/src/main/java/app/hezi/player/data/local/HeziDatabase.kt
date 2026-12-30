@@ -4,10 +4,14 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import app.hezi.player.data.local.dao.ConfigSnapshotDao
+import app.hezi.player.data.local.dao.ConfigSubscriptionDao
 import app.hezi.player.data.local.dao.FavoriteDao
 import app.hezi.player.data.local.dao.IptvSourceDao
 import app.hezi.player.data.local.dao.TvBoxSiteDao
 import app.hezi.player.data.local.dao.WatchProgressDao
+import app.hezi.player.data.local.entity.ConfigSnapshotEntity
+import app.hezi.player.data.local.entity.ConfigSubscriptionEntity
 import app.hezi.player.data.local.entity.FavoriteEntity
 import app.hezi.player.data.local.entity.IptvSourceEntity
 import app.hezi.player.data.local.entity.TvBoxSiteEntity
@@ -18,9 +22,11 @@ import app.hezi.player.data.local.entity.WatchProgressEntity
         FavoriteEntity::class,
         WatchProgressEntity::class,
         TvBoxSiteEntity::class,
-        IptvSourceEntity::class
+        IptvSourceEntity::class,
+        ConfigSubscriptionEntity::class,
+        ConfigSnapshotEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class HeziDatabase : RoomDatabase() {
@@ -28,6 +34,8 @@ abstract class HeziDatabase : RoomDatabase() {
     abstract fun watchProgressDao(): WatchProgressDao
     abstract fun tvBoxSiteDao(): TvBoxSiteDao
     abstract fun iptvSourceDao(): IptvSourceDao
+    abstract fun configSubscriptionDao(): ConfigSubscriptionDao
+    abstract fun configSnapshotDao(): ConfigSnapshotDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -47,6 +55,32 @@ abstract class HeziDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE iptv_sources ADD COLUMN epgUpdatedAtEpochMs INTEGER")
             }
         }
-
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Existing manually imported sites remain standalone (subscriptionId = NULL).
+                db.execSQL("ALTER TABLE tvbox_sites ADD COLUMN subscriptionId TEXT")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_tvbox_sites_subscriptionId ON tvbox_sites(subscriptionId)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS config_subscriptions (" +
+                        "id TEXT NOT NULL, name TEXT NOT NULL, url TEXT NOT NULL, " +
+                        "enabled INTEGER NOT NULL, etag TEXT, lastModified TEXT, " +
+                        "lastSuccessSnapshotId TEXT, lastSuccessAtEpochMs INTEGER, lastError TEXT, " +
+                        "createdAtEpochMs INTEGER NOT NULL, updatedAtEpochMs INTEGER NOT NULL, " +
+                        "PRIMARY KEY(id))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_config_subscriptions_enabled ON config_subscriptions(enabled)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_config_subscriptions_url ON config_subscriptions(url)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS config_snapshots (" +
+                        "id TEXT NOT NULL, subscriptionId TEXT NOT NULL, payloadJson TEXT NOT NULL, " +
+                        "etag TEXT, lastModified TEXT, sha256 TEXT NOT NULL, sourceCount INTEGER NOT NULL, " +
+                        "createdAtEpochMs INTEGER NOT NULL, PRIMARY KEY(id), " +
+                        "FOREIGN KEY(subscriptionId) REFERENCES config_subscriptions(id) " +
+                        "ON UPDATE NO ACTION ON DELETE CASCADE)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_config_snapshots_subscriptionId ON config_snapshots(subscriptionId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_config_snapshots_subscriptionId_createdAtEpochMs ON config_snapshots(subscriptionId, createdAtEpochMs)")
+            }
+        }
     }
 }
