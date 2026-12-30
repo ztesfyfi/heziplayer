@@ -145,7 +145,7 @@ internal fun PlayerScreen(
         }
     }
 
-    LaunchedEffect(state.playbackEnded, activeSession.episodeId, preferences.autoPlayNextEpisode) {
+    LaunchedEffect(state.playbackEnded, preferences.autoPlayNextEpisode) {
         if (!state.playbackEnded || !preferences.autoPlayNextEpisode) return@LaunchedEffect
         if (handledEndEpisodeId == activeSession.episodeId) return@LaunchedEffect
 
@@ -213,7 +213,10 @@ internal fun PlayerScreen(
 
         if (state.errorMessage != null) {
             Text(state.errorMessage.orEmpty(), color = Color(0xFFFF8A80))
-            Button(onClick = { coordinator.play(PlaybackSource.NativeStream(activeSession.playbackUrl), state.positionMs) }) {
+            Button(onClick = {
+                handledEndEpisodeId = null
+                coordinator.play(PlaybackSource.NativeStream(activeSession.playbackUrl), state.positionMs)
+            }) {
                 Text("重试播放")
             }
         } else if (state.isBuffering) {
