@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -33,6 +35,7 @@ import app.hezi.player.domain.local.WatchProgress
 import app.hezi.player.domain.model.MediaId
 import app.hezi.player.domain.model.PlaybackUrl
 import app.hezi.player.domain.playback.PlaybackSource
+import app.hezi.player.domain.playback.PlaybackTrackType
 import app.hezi.player.ui.theme.TextMain
 import app.hezi.player.ui.theme.TextMuted
 import kotlinx.coroutines.NonCancellable
@@ -146,6 +149,32 @@ internal fun PlayerScreen(
             }
         } else if (state.isBuffering) {
             Text("正在缓冲…", color = TextMuted)
+        }
+
+        val audioTracks = state.tracks.filter { it.type == PlaybackTrackType.AUDIO }
+        if (audioTracks.size > 1) {
+            Text("音轨", color = TextMuted, fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                audioTracks.forEach { track ->
+                    Button(onClick = { coordinator.selectTrack(PlaybackTrackType.AUDIO, track.id) }) {
+                        Text(if (track.selected) "✓ ${track.label}" else track.label)
+                    }
+                }
+            }
+        }
+        val subtitleTracks = state.tracks.filter { it.type == PlaybackTrackType.SUBTITLE }
+        if (subtitleTracks.isNotEmpty()) {
+            Text("字幕", color = TextMuted, fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                Button(onClick = { coordinator.selectTrack(PlaybackTrackType.SUBTITLE, null) }) {
+                    Text(if (subtitleTracks.none { it.selected }) "✓ 关闭" else "关闭")
+                }
+                subtitleTracks.forEach { track ->
+                    Button(onClick = { coordinator.selectTrack(PlaybackTrackType.SUBTITLE, track.id) }) {
+                        Text(if (track.selected) "✓ ${track.label}" else track.label)
+                    }
+                }
+            }
         }
 
         Slider(
