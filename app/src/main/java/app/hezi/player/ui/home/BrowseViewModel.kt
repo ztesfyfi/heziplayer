@@ -29,12 +29,15 @@ class BrowseViewModel(
     val selectedCategory: StateFlow<String?> = mutableSelectedCategory.asStateFlow()
 
     private var currentPage = 1
+    private val mutableHasMore = MutableStateFlow(false)
+    val hasMore: StateFlow<Boolean> = mutableHasMore.asStateFlow()
     private var currentKind: MediaKind? = null
 
     fun load(kind: MediaKind) {
         if (currentKind == kind && mutableCategories.value !is MediaScreenState.Loading) return
         currentKind = kind
         currentPage = 1
+        mutableHasMore.value = false
         mutableCategories.value = MediaScreenState.Loading
         mutableItems.value = MediaScreenState.Loading
         viewModelScope.launch {
@@ -73,7 +76,7 @@ class BrowseViewModel(
     fun loadNextPage() {
         val categoryId = mutableSelectedCategory.value ?: return
         val current = (mutableItems.value as? MediaScreenState.Content)?.value.orEmpty()
-        if (current.isEmpty()) return
+        if (current.isEmpty() || !mutableHasMore.value) return
         val nextPage = currentPage + 1
         loadCategoryPage(categoryId, nextPage, append = true)
     }
@@ -84,6 +87,7 @@ class BrowseViewModel(
             try {
                 val result = repository.getCategoryItems(categoryId, page)
                 currentPage = page
+                mutableHasMore.value = result.isNotEmpty()
                 val previous = if (append) (mutableItems.value as? MediaScreenState.Content)?.value.orEmpty() else emptyList()
                 val combined = (previous + result).distinctBy { it.id }
                 mutableItems.value = if (combined.isEmpty()) MediaScreenState.Empty else MediaScreenState.Content(combined)
