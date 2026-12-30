@@ -4,7 +4,6 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import app.hezi.player.data.local.entity.IptvSourceEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -12,12 +11,11 @@ import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 class HeziDatabaseMigrationTest {
     @Test
-    fun migratesVersion1To3AndPreservesExistingData() = runBlocking {
+    fun migratesVersion1To3PreservesLegacyDataAndCreatesEpgColumns() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val databaseName = "migration-v1-v3.db"
         context.deleteDatabase(databaseName)
@@ -31,13 +29,23 @@ class HeziDatabaseMigrationTest {
             val favorite = database.favoriteDao().observeAll()
             val progress = database.watchProgressDao().get("provider:movie")
             val site = database.tvBoxSiteDao().getEnabled().singleOrNull { it.id == "site-1" }
-            val iptv = database.iptvSourceDao().getById("iptv-1")
 
             assertEquals("Saved favorite", favorite.first().single().title)
             assertNotNull(progress)
             assertEquals(45_000L, progress?.positionMs)
             assertEquals("Legacy site", site?.name)
-            assertNotNull(iptv)
+            // IPTV sources were introduced in v2, so a v1 database has no playlist rows to preserve.
+            // Verify the migrated table accepts data and that the v3 EPG columns are writable.
+            database.iptvSourceDao().upsert(
+                app.hezi.player.data.local.entity.IptvSourceEntity(
+                    id = "iptv-1",
+                    name = "Imported playlist",
+                    format = "M3U",
+                    content = "#EXTM3U",
+                    updatedAtEpochMs = 200L
+                )
+            )
+            val iptv = database.iptvSourceDao().getById("iptv-1")
             assertEquals("#EXTM3U", iptv?.content)
             assertEquals(null, iptv?.epgContent)
 
