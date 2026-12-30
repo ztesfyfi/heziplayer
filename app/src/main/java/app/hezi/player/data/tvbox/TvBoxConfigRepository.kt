@@ -1,22 +1,18 @@
 package app.hezi.player.data.tvbox
 
-import android.net.Uri
+import app.hezi.player.data.network.NetworkClient
 import app.hezi.player.domain.local.LocalMediaStore
 import app.hezi.player.domain.local.SavedTvBoxSite
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.IOException
-import java.net.HttpURLConnection
 import java.net.URI
-import java.net.URL
 
 class TvBoxConfigRepository(
     private val parser: TvBoxJsonConfigParser,
-    private val localStore: LocalMediaStore
+    private val localStore: LocalMediaStore,
+    private val networkClient: NetworkClient
 ) {
     fun observeSites(): Flow<List<SavedTvBoxSite>> = localStore.observeTvBoxSites()
 
@@ -59,30 +55,7 @@ class TvBoxConfigRepository(
                 !uri.host.isNullOrBlank() &&
                 uri.rawUserInfo.isNullOrBlank()
         ) { "配置地址必须是有效的 HTTP(S) URL，且不能包含账号密码" }
-        val json = withContext(Dispatchers.IO) {
-            val connection = (URL(address).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 10_000
-                readTimeout = 15_000
-                requestMethod = "GET"
-                setRequestProperty("Accept", "application/json")
-                setRequestProperty("User-Agent", "HeziPlayer/0.1")
-                instanceFollowRedirects = false
-            }
-            try {
-                val status = connection.responseCode
-                if (status in 300..399) {
-                    throw IOException("配置服务器返回重定向（HTTP $status），已拒绝跟随")
-                }
-                if (status !in 200..299) throw IOException("配置下载失败（HTTP $status）")
-                val declaredLength = connection.getHeaderFieldLong("Content-Length", -1L)
-                if (declaredLength > MAX_CONFIG_BYTES) {
-                    throw IOException("远程配置超过 8 MiB，已拒绝读取")
-                }
-                connection.inputStream.use { readUtf8Limited(it, MAX_CONFIG_BYTES) }
-            } finally {
-                connection.disconnect()
-            }
-        }
+        val json = networkClient.getText(address, maxBytes = MAX_CONFIG_BYTES, accept = "application/json")
         return importJson(json)
     }
 

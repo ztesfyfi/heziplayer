@@ -2,18 +2,16 @@ package app.hezi.player.data.iptv
 
 import android.net.Uri
 import app.hezi.player.data.local.dao.IptvSourceDao
+import app.hezi.player.data.network.NetworkClient
 import app.hezi.player.data.local.entity.IptvSourceEntity
 import app.hezi.player.domain.model.IptvGroup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.URI
-import java.net.URL
 import java.security.MessageDigest
-import javax.net.ssl.HttpsURLConnection
 
 data class IptvSourceSummary(
     val id: String,
@@ -28,7 +26,8 @@ data class IptvSourceSummary(
 class IptvSourceRepository(
     private val dao: IptvSourceDao,
     private val parser: IptvPlaylistParser,
-    private val epgParser: XmlTvEpgParser
+    private val epgParser: XmlTvEpgParser,
+    private val networkClient: NetworkClient
 ) {
     fun observeSources(): Flow<List<IptvSourceSummary>> = dao.observeAll().map { rows ->
         // Playlist parsing can be expensive for large IPTV lists; never do it on the UI thread.
@@ -115,42 +114,15 @@ class IptvSourceRepository(
         require(uri?.scheme.equals("https", true) && !uri?.host.isNullOrBlank() && uri?.rawUserInfo == null) {
             "远程地址仅接受有效 HTTPS URL，且不能在 URL 中嵌入账号密码"
         }
-        return withContext(Dispatchers.IO) {
-            val connection = URL(address).openConnection() as? HttpsURLConnection
-                ?: throw IOException("远程地址不是 HTTPS 连接")
-            connection.connectTimeout = 10_000
-            connection.readTimeout = readTimeoutMs
-            connection.instanceFollowRedirects = false
-            connection.setRequestProperty("User-Agent", "HeziPlayer/0.1")
-            try {
-                val status = connection.responseCode
-                if (status !in 200..299) {
-                    throw IOException("$failureMessage：HTTP $status（不跟随重定向以保护账号凭据）")
-                }
-                val declaredLength = connection.contentLengthLong
-                if (declaredLength > maxBytes) {
-                    throw IOException("$failureMessage：文件超过 ${maxBytes / (1024 * 1024)} MB 限制")
-                }
-                connection.inputStream.use { input ->
-                    val output = ByteArrayOutputStream(minOf(maxBytes, 64 * 1024))
-                    val buffer = ByteArray(8 * 1024)
-                    var total = 0
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        total += count
-                        if (total > maxBytes) {
-                            throw IOException("$failureMessage：文件超过 ${maxBytes / (1024 * 1024)} MB 限制")
-                        }
-                        output.write(buffer, 0, count)
-                    }
-                    output.toString(Charsets.UTF_8.name())
-                }
-            } catch (error: IOException) {
-                throw IOException("$failureMessage：${error.message}", error)
-            } finally {
-                connection.disconnect()
-            }
+        return try {
+            networkClient.getText(
+                address,
+                maxBytes = maxBytes,
+                readTimeoutMs = readTimeoutMs,
+                accept = "application/vnd.apple.mpegurl, application/xml, text/xml, text/plain, */*"
+            )
+        } catch (error: IOException) {
+            throw IOException("$failureMessage：${error.message}", error)
         }
     }
 

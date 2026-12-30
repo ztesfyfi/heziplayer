@@ -1,6 +1,7 @@
 package app.hezi.player.data.iptv
 
 import app.hezi.player.data.local.dao.IptvSourceDao
+import app.hezi.player.data.network.NetworkClient
 import app.hezi.player.data.local.entity.IptvSourceEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -33,7 +34,7 @@ class IptvSourceRepositoryTest {
     @Test
     fun importedPlaylistIsPersistedAndCanBeLoadedAgain() = runBlocking {
         val dao = FakeDao()
-        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser())
+        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient())
         val result = repository.importPlaylist(
             "测试直播",
             IptvFormat.M3U,
@@ -48,7 +49,7 @@ class IptvSourceRepositoryTest {
     @Test
     fun disabledSourceCannotBeLoadedAndCanBeRemoved() = runBlocking {
         val dao = FakeDao()
-        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser())
+        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient())
         val result = repository.importPlaylist(
             "测试直播", IptvFormat.TXT, "#新闻#\n新闻台,https://stream.example/news.m3u8"
         )
@@ -73,7 +74,7 @@ class IptvSourceRepositoryTest {
             updatedAtEpochMs = 1L,
             epgContent = xml
         )
-        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser())
+        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient())
 
         val guide = repository.loadEpg("saved")
 
@@ -83,7 +84,7 @@ class IptvSourceRepositoryTest {
     @Test
     fun identicalImportsHaveStableIdentity() = runBlocking {
         val dao = FakeDao()
-        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser())
+        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient())
         val content = "#EXTM3U\n#EXTINF:-1,新闻台\nhttps://stream.example/news.m3u8"
         val first = repository.importPlaylist("相同", IptvFormat.M3U, content)
         val second = repository.importPlaylist("相同", IptvFormat.M3U, content)

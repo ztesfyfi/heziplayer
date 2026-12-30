@@ -1,10 +1,12 @@
 package app.hezi.player.data.tvbox
 
 import app.hezi.player.domain.local.LocalMediaStore
+import app.hezi.player.data.network.NetworkClient
 import org.json.JSONObject
 
 class TvBoxProviderFactory(
-    private val localStore: LocalMediaStore
+    private val localStore: LocalMediaStore,
+    private val networkClient: NetworkClient
 ) {
     suspend fun createEnabled(): List<TvBoxProvider> =
         localStore.getEnabledTvBoxSites().mapNotNull { site ->
@@ -19,7 +21,8 @@ class TvBoxProviderFactory(
                             type = 1,
                             searchable = options.optBoolean("searchable", true),
                             quickSearch = options.optBoolean("quickSearch", true)
-                        )
+                        ),
+                        networkClient
                     )
                 }
                 else -> null

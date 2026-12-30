@@ -1,19 +1,15 @@
 package app.hezi.player.data.tvbox
 
 import android.net.Uri
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
+import app.hezi.player.data.network.NetworkClient
 import java.io.IOException
 import java.net.URI
-import java.net.HttpURLConnection
-import java.net.URL
+import org.json.JSONArray
+import org.json.JSONObject
 
 class MacCmsJsonTvBoxProvider(
     private val config: TvBoxSiteConfig,
-    private val connectTimeoutMs: Int = 10_000,
-    private val readTimeoutMs: Int = 15_000
+    private val networkClient: NetworkClient
 ) : TvBoxProvider {
     override val providerId: String = config.id
     override val displayName: String = config.name
@@ -78,7 +74,7 @@ class MacCmsJsonTvBoxProvider(
         )
     }
 
-    private suspend fun request(parameters: Map<String, String>): JSONObject = withContext(Dispatchers.IO) {
+    private suspend fun request(parameters: Map<String, String>): JSONObject {
         val baseUri = runCatching { URI(config.api) }.getOrNull()
         require(
             baseUri != null &&
@@ -88,37 +84,13 @@ class MacCmsJsonTvBoxProvider(
         ) { "站点 API 必须是有效的 HTTP(S) 地址，且不能包含账号密码" }
         val builder = Uri.parse(config.api).buildUpon()
         parameters.forEach { (key, value) -> builder.appendQueryParameter(key, value) }
-        val connection = (URL(builder.build().toString()).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = connectTimeoutMs
-            readTimeout = readTimeoutMs
-            setRequestProperty("Accept", "application/json")
-            setRequestProperty("User-Agent", "HeziPlayer/0.1")
-            // Do not follow redirects to unrelated hosts or local network endpoints.
-            instanceFollowRedirects = false
-        }
-        try {
-            val status = connection.responseCode
-            if (status in 300..399) {
-                throw TvBoxNetworkException("站点返回重定向（HTTP $status），为保护网络安全已拒绝跟随")
-            }
-            if (status !in 200..299) {
-                throw TvBoxNetworkException("站点请求失败（HTTP $status）")
-            }
-            val declaredLength = connection.getHeaderFieldLong("Content-Length", -1L)
-            if (declaredLength > MAX_RESPONSE_BYTES) {
-                throw TvBoxNetworkException("站点响应超过 8 MiB，已拒绝读取")
-            }
-            val body = connection.inputStream.use { readUtf8Limited(it, MAX_RESPONSE_BYTES) }
-            runCatching { JSONObject(body) }
-                .getOrElse { throw TvBoxParseException("站点返回内容不是有效 JSON", it) }
-        } catch (error: TvBoxNetworkException) {
-            throw error
+        val body = try {
+            networkClient.getText(builder.build().toString(), maxBytes = MAX_RESPONSE_BYTES, accept = "application/json")
         } catch (error: IOException) {
             throw TvBoxNetworkException("无法连接站点：${error.message ?: "网络异常"}", error)
-        } finally {
-            connection.disconnect()
         }
+        return runCatching { JSONObject(body) }
+            .getOrElse { throw TvBoxParseException("站点返回内容不是有效 JSON", it) }
     }
 
     private fun parseVodList(rows: JSONArray): List<TvBoxVod> = buildList {

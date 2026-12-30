@@ -2,6 +2,7 @@ package app.hezi.player.di
 
 import androidx.room.Room
 import app.hezi.player.data.error.DefaultAppErrorReporter
+import app.hezi.player.data.network.NetworkClient
 import app.hezi.player.data.local.HeziDatabase
 import app.hezi.player.data.local.RoomLocalMediaStore
 import app.hezi.player.data.iptv.IptvPlaylistParser
@@ -42,14 +43,15 @@ val appModule = module {
         DataStorePlayerPreferencesRepository(androidContext())
     }
     single<AppErrorReporter> { DefaultAppErrorReporter() }
+    single { NetworkClient() }
     single { Media3PlaybackCoordinator(androidContext(), get()) }
     single<PlaybackCoordinator> { get<Media3PlaybackCoordinator>() }
     single { TvBoxJsonConfigParser() }
     single { IptvPlaylistParser() }
     single { XmlTvEpgParser() }
-    single { IptvSourceRepository(get(), get(), get()) }
-    single { TvBoxConfigRepository(get(), get()) }
-    single { TvBoxProviderFactory(get()) }
+    single { IptvSourceRepository(get(), get(), get(), get()) }
+    single { TvBoxConfigRepository(get(), get(), get()) }
+    single { TvBoxProviderFactory(get(), get()) }
     single<MediaRepository> { TvBoxMediaRepository(get(), get()) }
     viewModel { HomeViewModel(get(), get()) }
     viewModel { BrowseViewModel(get(), get()) }
