@@ -38,6 +38,7 @@ class Media3PlaybackCoordinator(
     override val state: StateFlow<PlaybackState> = mutableState.asStateFlow()
 
     private var player: ExoPlayer? = null
+    val media3Player: ExoPlayer? get() = player
 
     private val listener = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) = publishState()
