@@ -8,6 +8,7 @@ import app.hezi.player.data.local.entity.TvBoxSiteEntity
 import app.hezi.player.data.network.NetworkAccessPolicy
 import app.hezi.player.data.network.NetworkTextClient
 import app.hezi.player.data.network.NetworkTextResponse
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -19,6 +20,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
 class MediaHubSubscriptionRepositoryTest {
@@ -116,6 +118,50 @@ class MediaHubSubscriptionRepositoryTest {
     }
 
     @Test
+    fun refreshEnabledRunsWithBoundedConcurrency() = runBlocking {
+        repository = MediaHubSubscriptionRepository(
+            database, http, TvBoxJsonConfigParser(),
+            maxConcurrentRefreshes = 2,
+            refreshTimeoutMs = 2_000
+        )
+        repeat(4) { index ->
+            repository.addSubscription("Source $index", "http://192.168.1.${20 + index}:8080/p/$index.json")
+        }
+        http.response = NetworkTextResponse(200, payload("concurrent"), null, null, null)
+        http.delayMs = 80
+
+        val results = repository.refreshEnabled()
+
+        assertEquals(4, results.size)
+        assertTrue(results.values.all { it is SubscriptionRefreshResult.Updated })
+        assertEquals(2, http.maxObservedConcurrency.get())
+    }
+
+    @Test
+    fun timedOutRefreshKeepsLastGoodSitesAndRecordsError() = runBlocking {
+        val subscription = repository.addSubscription(
+            "Slow NAS",
+            "http://192.168.1.30:8080/p/slow.json"
+        )
+        http.response = NetworkTextResponse(200, payload("last-good"), "\\"etag-1\\"", null, "1")
+        assertTrue(repository.refresh(subscription.id) is SubscriptionRefreshResult.Updated)
+        val lastGoodSites = database.tvBoxSiteDao().getForSubscription(subscription.id)
+
+        repository = MediaHubSubscriptionRepository(
+            database, http, TvBoxJsonConfigParser(),
+            maxConcurrentRefreshes = 1,
+            refreshTimeoutMs = 25
+        )
+        http.delayMs = 200
+
+        val result = repository.refreshEnabled()[subscription.id]
+
+        assertTrue(result is SubscriptionRefreshResult.Failed)
+        assertEquals(lastGoodSites, database.tvBoxSiteDao().getForSubscription(subscription.id))
+        assertEquals("timeout", database.configSubscriptionDao().getById(subscription.id)?.lastError)
+    }
+
+    @Test
     fun removingSubscriptionDeletesOnlyItsSitesAndSnapshots() = runBlocking {
         val first = repository.addSubscription("First", "https://one.example/p/a.json")
         val second = repository.addSubscription("Second", "https://two.example/p/b.json")
@@ -152,6 +198,9 @@ class MediaHubSubscriptionRepositoryTest {
     private class FakeNetworkTextClient : NetworkTextClient {
         var response = NetworkTextResponse(200, """{"sites":[]}""", null, null, null)
         var lastHeaders: Map<String, String> = emptyMap()
+        var delayMs: Long = 0
+        val activeRequests = AtomicInteger(0)
+        val maxObservedConcurrency = AtomicInteger(0)
 
         override suspend fun getTextResponse(
             address: String,
@@ -167,7 +216,14 @@ class MediaHubSubscriptionRepositoryTest {
             assertEquals(NetworkAccessPolicy.USER_CONFIGURED, accessPolicy)
             assertTrue(200 in acceptedStatusCodes)
             assertTrue(304 in acceptedStatusCodes)
-            return response
+            val active = activeRequests.incrementAndGet()
+            maxObservedConcurrency.updateAndGet { previous -> maxOf(previous, active) }
+            try {
+                if (delayMs > 0) delay(delayMs)
+                return response
+            } finally {
+                activeRequests.decrementAndGet()
+            }
         }
     }
 }
