@@ -23,6 +23,25 @@ class TvBoxJsonConfigParserTest {
     }
 
     @Test
+    fun acceptsWrappedSitesAndNumericTvBoxFlags() {
+        val result = parser.parse(
+            """{"data":{"sites":[
+                {"key":"wrapped","name":"Wrapped","api":"https://wrapped.example/api","type":"1",
+                 "searchable":0,"quickSearch":"0","enabled":1},
+                {"key":"defaults","name":"Defaults","api":"https://defaults.example/api"}
+            ]}}"""
+        )
+
+        assertEquals(2, result.imported.size)
+        assertFalse(result.imported[0].searchable)
+        assertFalse(result.imported[0].quickSearch)
+        assertTrue(result.imported[0].enabled)
+        assertTrue(result.imported[1].searchable)
+        assertTrue(result.imported[1].quickSearch)
+        assertTrue(result.imported[1].enabled)
+    }
+
+    @Test
     fun rejectsUnsupportedTypesAndInvalidUrlsButKeepsValidSites() {
         val result = parser.parse(
             """{"sites":[
