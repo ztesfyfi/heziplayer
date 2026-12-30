@@ -97,7 +97,7 @@ internal fun DetailScreen(
     itemId: String,
     twoPane: Boolean,
     onBack: () -> Unit,
-    onPlay: (PlaybackUrl, MediaItem, Episode) -> Unit
+    onPlay: (PlaybackUrl, MediaItem, Episode, List<Episode>, Int) -> Unit
 ) {
     val viewModel: DetailViewModel = koinViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -122,14 +122,16 @@ internal fun DetailScreen(
         MediaScreenState.Loading -> EmptyState("正在加载详情", "正在读取影片元数据和播放线路。")
         MediaScreenState.Empty -> EmptyState("没有找到影片详情", "该内容可能已从站点移除，或所属站点已停用。")
         is MediaScreenState.Error -> EmptyState("详情加载失败", current.message)
-        is MediaScreenState.Content -> DetailContent(current.value, twoPane) { episode ->
-            viewModel.resolvePlaybackUrl(episode.id) { playbackUrl -> onPlay(playbackUrl, current.value.media, episode) }
+        is MediaScreenState.Content -> DetailContent(current.value, twoPane) { episode, episodes, episodeIndex ->
+            viewModel.resolvePlaybackUrl(episode.id) { playbackUrl ->
+                onPlay(playbackUrl, current.value.media, episode, episodes, episodeIndex)
+            }
         }
     }
 }
 
 @Composable
-private fun DetailContent(detail: MediaDetail, twoPane: Boolean, onPlay: (Episode) -> Unit) {
+private fun DetailContent(detail: MediaDetail, twoPane: Boolean, onPlay: (Episode, List<Episode>, Int) -> Unit) {
     if (twoPane) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             Column(Modifier.weight(1f)) {
@@ -209,7 +211,7 @@ private fun DetailOverview(detail: MediaDetail) {
 }
 
 @Composable
-private fun DetailSources(detail: MediaDetail, onPlay: (Episode) -> Unit) {
+private fun DetailSources(detail: MediaDetail, onPlay: (Episode, List<Episode>, Int) -> Unit) {
     Text("播放线路与选集", color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(10.dp))
     if (detail.playSources.isEmpty()) {
@@ -222,7 +224,7 @@ private fun DetailSources(detail: MediaDetail, onPlay: (Episode) -> Unit) {
             ) {
                 Text(source.name, color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
-                source.episodes.forEach { episode ->
+                source.episodes.forEachIndexed { episodeIndex, episode ->
                     var focused by rememberSaveable("episode-" + episode.id) { mutableStateOf(false) }
                     Text(
                         "▶  ${episode.title}",
@@ -235,7 +237,7 @@ private fun DetailSources(detail: MediaDetail, onPlay: (Episode) -> Unit) {
                                 color = if (focused) Accent else Color.Transparent,
                                 shape = RoundedCornerShape(8.dp)
                             )
-                            .clickable { onPlay(episode) }
+                            .clickable { onPlay(episode, source.episodes, episodeIndex) }
                             .focusable()
                             .padding(horizontal = 10.dp, vertical = 9.dp)
                     )
