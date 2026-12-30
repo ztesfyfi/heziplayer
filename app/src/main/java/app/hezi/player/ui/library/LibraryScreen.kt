@@ -104,10 +104,14 @@ internal fun LibraryScreen(onOpenDetail: (String) -> Unit) {
                 Text("继续观看", color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(10.dp))
                 current.value.continueWatching.forEach { progress ->
+                    var focused by rememberSaveable("continue-" + progress.stableId) { mutableStateOf(false) }
                     Row(
                         Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                            .onFocusChanged { focused = it.isFocused }
+                            .border(2.dp, if (focused) Accent else Color.Transparent, RoundedCornerShape(12.dp))
                             .background(SurfaceBg, RoundedCornerShape(12.dp))
                             .clickable { onOpenDetail(progress.stableId) }
+                            .focusable()
                             .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -132,10 +136,14 @@ internal fun LibraryScreen(onOpenDetail: (String) -> Unit) {
                 Text("我的收藏", color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(10.dp))
                 current.value.favorites.forEach { favorite ->
+                    var focused by rememberSaveable("favorite-" + favorite.stableId) { mutableStateOf(false) }
                     Row(
                         Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                            .onFocusChanged { focused = it.isFocused }
+                            .border(2.dp, if (focused) Accent else Color.Transparent, RoundedCornerShape(12.dp))
                             .background(SurfaceBg, RoundedCornerShape(12.dp))
                             .clickable { onOpenDetail(favorite.stableId) }
+                            .focusable()
                             .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
