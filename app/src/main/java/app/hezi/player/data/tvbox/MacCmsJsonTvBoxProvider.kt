@@ -2,6 +2,7 @@ package app.hezi.player.data.tvbox
 
 import android.net.Uri
 import app.hezi.player.data.network.NetworkClient
+import app.hezi.player.data.network.NetworkAccessPolicy
 import java.io.IOException
 import java.net.URI
 import org.json.JSONArray
@@ -85,7 +86,7 @@ class MacCmsJsonTvBoxProvider(
         val builder = Uri.parse(config.api).buildUpon()
         parameters.forEach { (key, value) -> builder.appendQueryParameter(key, value) }
         val body = try {
-            networkClient.getText(builder.build().toString(), maxBytes = MAX_RESPONSE_BYTES, accept = "application/json")
+            networkClient.getText(builder.build().toString(), maxBytes = MAX_RESPONSE_BYTES, accept = "application/json", accessPolicy = NetworkAccessPolicy.USER_CONFIGURED)
         } catch (error: IOException) {
             throw TvBoxNetworkException("无法连接站点：${error.message ?: "网络异常"}", error)
         }
