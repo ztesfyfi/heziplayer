@@ -1,6 +1,8 @@
 # HeziPlayer
 
-An adaptive Android media client for Android TV, phones, and tablets.
+An adaptive **Android media player** for phones, tablets, and Android TV. HeziPlayer combines TVBox VOD sources, IPTV live TV, and native/WebView playback in one Android application.
+
+> Android-only project. There is no web version.
 
 ## Product direction
 
@@ -8,106 +10,153 @@ An adaptive Android media client for Android TV, phones, and tablets.
 
 HeziPlayer owns the client experience:
 
-- Adaptive home, browse, search, detail, library, and settings screens.
-- TV remote / D-pad navigation and focus states.
-- Touch-first phone navigation.
-- Expanded tablet layouts.
-- Shared favorites, history, and playback progress experience.
+- Adaptive home, browse, search, detail, library, IPTV, and settings screens.
+- Touch-first phone navigation, tablet layouts, and Android TV / D-pad focus behavior.
+- Shared favorites, watch history, and playback progress.
 
 TVBox owns source compatibility and content resolution:
 
-- TVBox configuration import and site management.
-- Site categories, filters, and search.
-- VOD detail and metadata.
-- Play sources, episode lists, and play URL resolution.
-- Site-specific parsing stays inside the TVBox data adapter, not in UI code.
+- TVBox JSON configuration import, site management, and enable/disable state.
+- Categories, category content, search, VOD detail, play sources, and episodes.
+- Provider-specific parsing stays inside `data/tvbox`; UI and playback consume normalized domain models.
 
-IPTV is a separate capability and will support user-provided M3U/M3U8, TXT, and Xtream Codes sources, plus explicitly configured web player pages. Media3 is the preferred engine for direct streams; a dedicated hardened WebView surface handles HTML5/JavaScript player pages.
+IPTV is a separate capability:
 
-## Current framework milestone
+- Local M3U/M3U8 and TXT playlist import.
+- HTTPS playlist import and Xtream Codes playlist retrieval.
+- XMLTV EPG import, programme parsing, and channel-to-programme display.
+- Source management and a dedicated first-level Live TV destination.
 
-- Kotlin + Jetpack Compose.
+## Current implementation status
+
+The following reflects code merged into `main`. Open pull requests and physical-device validation are not counted as completed features.
+
+### App framework and navigation
+
+- Kotlin, Jetpack Compose, Material 3, and adaptive Compact / Medium / Expanded layout policy.
+- Navigation Compose with top-level destinations and detail/player routes.
 - Android TV launcher entry and optional Leanback support.
-- Material3 Window Size Class-based Compact / Medium / Expanded navigation decisions.
-- Compact phone bottom navigation; Medium/Expanded navigation rail; Android TV rail override.
-- TV/tablet two-pane Detail scaffold for Expanded windows.
-- Visible focus border and focus scaling for navigation and showcase cards.
-- Current destinations: Home, Movies, Series, Search, Library, and Settings. IPTV Live TV is reserved as a separate first-level destination in the product architecture and will be added after VOD playback stabilizes.
-- Shared media domain models and repository contract.
-- Shared Loading / Empty / Error / Content state contract.
-- Room persistence for favorites, watch progress and TVBox site configurations; DataStore playback preferences.
-- Koin dependency injection and user-managed TVBox JSON configuration import/export.
-- TVBox provider contract for future parser integration.
-- Normalized IPTV channel/group/EPG models and source contract.
-- Unified playback request contract for native streams and WebView pages.
-- GitHub Actions debug APK build workflow.
+- TV/tablet two-pane detail layout and focus styling for navigation/showcase elements.
+- Koin dependency injection and app-wide error reporting with Snackbar presentation.
 
-The Home, Search, Detail, Library and Settings screens are connected to the real TVBox repository, Room store and DataStore preferences. Navigation components and theme color tokens have begun moving out of MainActivity. The first provider supports type=1 MacCMS-style JSON APIs and direct HTTP(S) play URLs only. TVBox JS/Spider/custom parser compatibility, Media3/WebView playback, IPTV parsing and its first-level navigation destination, poster loading, full Navigation Compose back stack and physical-device validation remain incomplete. Global error events are now shown through an app-wide Snackbar; Library and playback-preference storage failures are reported instead of silently escaping. Physical phone/tablet/Android TV validation remains outstanding. See [Data Layer Status](docs/DATA_LAYER.md). Placeholder cards are UI scaffolding, not bundled content.
+### TVBox VOD
+
+- TVBox JSON configuration parsing, validation, import, persistence, enable/disable, removal, and export.
+- Executable type=1 MacCMS-style JSON API provider: categories, category pages, search, detail, play sources, and episodes.
+- Multi-provider search with per-site failure isolation and title/year deduplication.
+- Shared OkHttp-based network client, response-size limits, and coroutine cancellation safety.
+- JS/Spider/JAR site metadata is recognized and preserved.
+- A bounded, transport-neutral JS runtime contract and fake tests are merged. **This is not a JavaScript engine and does not execute remote scripts.**
+- JavaScript and Spider/JAR providers remain unsupported/disabled. Play resolution currently accepts direct HTTP(S) media URLs; third-party parser IDs are not executed.
+
+### IPTV and EPG
+
+- M3U/M3U8 and TXT playlist parsing.
+- HTTPS playlist import and Xtream Codes playlist retrieval.
+- Room-backed source persistence and source management.
+- XMLTV parsing and EPG programme display in the live-channel list.
+- Dedicated first-level IPTV navigation destination.
+- Import-size limits, off-main-thread parsing, and source-deletion race protection.
+
+Automatic scheduled refresh, retry/backoff, robust real-world EPG matching, full Xtream EPG retrieval, and real-source playback validation remain in progress. A conservative XMLTV channel-name auto-matching change is under review and is not yet part of `main`.
+
+### Playback and artwork
+
+- Media3-backed direct-stream playback coordinator.
+- Dedicated WebView playback surface for explicitly configured web player pages.
+- Shared normalized playback request types and DataStore playback preferences.
+- Native playback resource release when leaving the player screen.
+- Coil-based image loading; real poster artwork is shown in the detail hero with a gradient fallback.
+
+Network interruption recovery, bounded retry/source fallback, process recreation, edge-case source/episode switching, and broad subtitle/audio-track device coverage still need work. WebView is best-effort and is not a DRM or paywall bypass.
+
+### Persistence
+
+Room database: `hezi-player.db`, schema version 1.
+
+| Table | Purpose |
+|---|---|
+| `favorites` | Saved media and source identity |
+| `watch_progress` | Resume position and watch history |
+| `tvbox_sites` | Imported TVBox site definitions and enable/order state |
+| `iptv_sources` | IPTV playlist/source definitions and EPG content |
+
+DataStore stores playback engine, speed, preferred quality, subtitle settings, resume/autoplay behavior, and the WebView URL template. The generated Room schema baseline and migration verification remain outstanding.
 
 ## Architecture
 
-- `ui`: adaptive presentation and navigation.
+- `ui`: Compose screens, adaptive presentation, and navigation.
 - `domain`: normalized media models and repository contracts.
-- `data/tvbox`: TVBox configuration/site/parser adapters.
-- `data/iptv`: IPTV playlist/provider adapters and EPG integration.
-- `data/local` and `data/network` (planned): local media, SMB, and WebDAV adapters.
-- `playback` (planned): unified coordinator with Media3, dedicated WebView, and optional future engines.
-- `storage` (planned): Room/DataStore for favorites, history, progress, source settings, and EPG cache.
+- `data/tvbox`: TVBox configuration, provider contracts, JSON provider, and runtime boundary.
+- `data/iptv`: playlist parsers, Xtream integration, XMLTV parser, and EPG mapping.
+- `data/local`: Room database, DAOs, entities, and local media store.
+- `data/network`: shared OkHttp-based network client.
+- `data/playback`: Media3 and WebView playback integration.
+- `data/preferences`: DataStore-backed player preferences.
 
-See [Product Architecture](docs/PRODUCT_ARCHITECTURE.md).
+See [Product Architecture](docs/PRODUCT_ARCHITECTURE.md), [Data Layer Status](docs/DATA_LAYER.md), [Room Migration Policy](docs/ROOM_MIGRATIONS.md), and [TVBox Script Runtime Security](docs/TVBOX_SCRIPT_RUNTIME_SECURITY.md).
 
 ## Build
 
-The GitHub Actions workflow validates the Gradle Wrapper, runs JVM unit tests and builds a debug APK with JDK 17 and Gradle 8.13.
+The GitHub Actions workflow uses JDK 17 and Gradle 8.13, runs JVM unit tests, and builds a debug APK.
 
 ```bash
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-APK output: `app/build/outputs/apk/debug/app-debug.apk`
+APK output:
 
-## Product roadmap and priorities
+```
+app/build/outputs/apk/debug/app-debug.apk
+```
 
-### P0 — Adaptive framework (highest priority)
-- Replace fixed-width checks with window size classes and adaptive navigation.
-- Validate phone touch navigation, tablet wide/two-pane layouts, and Android TV D-pad/focus/Back behavior on real devices.
-- Standardize Loading / Empty / Error / Content states for all main destinations.
-- Add FakeMediaRepository and shared screen state handling.
-- Keep ViewModels and domain contracts shared across phone, tablet, and TV.
-- Make Detail extensible and Settings ready for real configuration.
-- Add poster loading, caching, and placeholders as image data is connected.
+## Roadmap
 
-### P0 — TVBox configuration and first working site
-- [x] Implement JSON config parser and repository APIs for JSON text and remote HTTP(S) URL import.
-- [x] Persist supported site definitions and enable/disable state in Room; export supported site definitions as JSON.
-- [x] Add a type=1 MacCMS-style JSON API provider for categories, category content, search, detail, sources, and episodes.
-- [x] Connect file picker, URL import, site management, backup/export UI.
-- [ ] Validate one real user-provided site end-to-end and expand parser compatibility only where required.
-- Keep provider-specific parsing and fields inside `data/tvbox`.
+### P0 — TVBox runtime compatibility
 
-### P0 — Search, detail, sources, and episodes
-- Aggregate enabled-site search with partial-failure handling and initial title/year deduplication.
-- Complete detail metadata, source switching, episode selection, and clear URL-resolution errors.
-- Adapt detail/episode layouts for phone, tablet, and TV.
+- [x] Type=1 MacCMS-style JSON provider.
+- [x] Bounded runtime request/response contract and fake-runtime tests.
+- [ ] Evaluate JS engines against representative, legally usable TVBox scripts.
+- [ ] Implement an isolated worker process, hard termination, and a narrow host-controlled network bridge.
+- [ ] Add a disabled-by-default JS provider and compatibility/security fixture suite.
+- [ ] Keep Spider/JAR disabled pending a separate threat model and security review.
 
-### P0 — Media3 playback and persistence
-- Keep playback independent of TVBox; consume normalized URL, headers, and subtitles only.
-- Implement Media3 direct-stream playback, retry, and alternate-line fallback.
-- Persist resume position, favorites, and history using stable source/provider + content identity.
+### P0 — IPTV reliability
 
-### P1 — IPTV live TV (first-level product destination)
-- Keep IPTV architecturally independent from TVBox VOD and reserve a dedicated first-level navigation destination.
-- Implement the IPTV destination after the VOD Media3 playback flow is stable: M3U/M3U8 and TXT first, then Xtream Codes and XMLTV EPG.
+- [x] M3U/M3U8 and TXT import.
+- [x] Xtream Codes playlist retrieval.
+- [x] XMLTV parsing and programme display.
+- [ ] Conservative automatic EPG channel matching and manual correction.
+- [ ] Scheduled playlist/EPG refresh, retry/backoff, and refresh status.
+- [ ] Full Xtream EPG support and real-provider compatibility tests.
+- [ ] Real-source end-to-end playback and long-running stability tests.
+
+### P0 — Playback resilience
+
+- [x] Media3 direct-stream playback and WebView player surface.
+- [x] Persist playback preferences and release native player resources on exit.
+- [ ] Network interruption recovery and bounded retry/source fallback.
+- [ ] Process recreation, source/episode switching edge cases, and device-specific subtitle/audio-track validation.
+
+### P1 — Persistence, UI, and quality
+
+- [ ] Generate and commit the Room schema baseline; add migration tests.
+- [ ] Expand DAO/repository and DataStore failure-path tests.
+- [ ] Complete Movies/Series real-data browsing workflows.
+- [ ] Validate TV D-pad focus restoration, Back behavior, tablet two-pane layouts, and multi-window transitions.
+- [ ] Add end-to-end import → browse → detail → playback regression coverage.
+- [ ] Perform physical phone, tablet, and Android TV validation.
 
 ### P2 — Advanced capabilities
-- Local files, SMB/WebDAV, picture-in-picture, external player handoff.
+
+- Local files, SMB/WebDAV, picture-in-picture, and external player handoff.
 - DLNA/UPnP, Google Cast, phone-as-remote, and cross-device handoff.
 - Optional libmpv, profiles, parental controls, and multi-device sync.
 
-A contract or placeholder screen does not mean a feature is implemented. Each priority requires working integration and device-level validation. Do not claim physical-device validation until it has actually been performed.
+A contract, placeholder, or open pull request does not mean a feature is complete. Real-source compatibility and physical-device validation are reported separately from code implementation.
 
-## Legal and privacy
+## License and content policy
 
-HeziPlayer is licensed under the [Apache License 2.0](LICENSE). See the license text for permissions, conditions, and limitations.
+Licensed under the [Apache License 2.0](LICENSE).
 
-Users are responsible for configuring media sources they are authorized to access. HeziPlayer does not bundle third-party channel lists or copyrighted media catalogs.
+Users are responsible for configuring media sources they are authorized to access. HeziPlayer does not bundle third-party channel lists or copyrighted media catalogs. The project does not attempt to bypass DRM, paywalls, or source access controls.
