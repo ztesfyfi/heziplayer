@@ -66,7 +66,7 @@ import app.hezi.player.ui.settings.SettingsViewModel
 import app.hezi.player.ui.library.LibraryViewModel
 import app.hezi.player.ui.state.MediaScreenState
 import org.koin.androidx.compose.koinViewModel
-import org.koin.androidx.compose.koinInject
+import org.koin.compose.koinInject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
