@@ -3,7 +3,6 @@ package app.hezi.player.data.tvbox
 import android.net.Uri
 import app.hezi.player.data.network.NetworkClient
 import java.io.IOException
-import app.hezi.player.data.network.NetworkClient
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -85,11 +84,7 @@ class MacCmsJsonTvBoxProvider(
         val builder = Uri.parse(config.api).buildUpon()
         parameters.forEach { (key, value) -> builder.appendQueryParameter(key, value) }
         val body = try {
-            networkClient.getText(
-                builder.build().toString(),
-                maxBytes = MAX_RESPONSE_BYTES,
-                accept = "application/json"
-            )
+            networkClient.getText(builder.build().toString(), maxBytes = MAX_RESPONSE_BYTES, accept = "application/json")
         } catch (error: IOException) {
             throw TvBoxNetworkException("无法连接站点：${error.message ?: "网络异常"}", error)
         }
@@ -97,3 +92,46 @@ class MacCmsJsonTvBoxProvider(
             .getOrElse { throw TvBoxParseException("站点返回内容不是有效 JSON", it) }
     }
 
+    private fun parseVodList(rows: JSONArray): List<TvBoxVod> = buildList {
+        for (index in 0 until rows.length()) {
+            val row = rows.optJSONObject(index) ?: continue
+            val id = row.optString("vod_id")
+            val name = row.optString("vod_name")
+            if (id.isBlank() || name.isBlank()) continue
+            add(
+                TvBoxVod(
+                    id = id,
+                    name = name,
+                    poster = row.optString("vod_pic").takeIf(String::isNotBlank),
+                    remarks = row.optString("vod_remarks").takeIf(String::isNotBlank),
+                    year = row.optString("vod_year").takeIf(String::isNotBlank)
+                )
+            )
+        }
+    }
+
+    private fun parsePlaySources(flagsValue: String, urlsValue: String): List<TvBoxPlaySource> {
+        if (flagsValue.isBlank() || urlsValue.isBlank()) return emptyList()
+        val flags = flagsValue.split("\$\$\$")
+        val sourceBlocks = urlsValue.split("\$\$\$")
+        return flags.mapIndexedNotNull { index, flag ->
+            val block = sourceBlocks.getOrNull(index).orEmpty()
+            val episodes = block.split("#").mapIndexedNotNull { episodeIndex, raw ->
+                val pair = raw.split("\$", limit = 2)
+                if (pair.size != 2 || pair[1].isBlank()) null
+                else TvBoxEpisode(
+                    name = pair[0].ifBlank { "第 ${episodeIndex + 1} 集" },
+                    playId = pair[1].trim()
+                )
+            }
+            if (episodes.isEmpty()) null else TvBoxPlaySource(flag.ifBlank { "线路 ${index + 1}" }, episodes)
+        }
+    }
+
+    private companion object {
+        const val MAX_RESPONSE_BYTES = 8 * 1024 * 1024
+    }
+}
+
+class TvBoxNetworkException(message: String, cause: Throwable? = null) : IOException(message, cause)
+class TvBoxParseException(message: String, cause: Throwable? = null) : Exception(message, cause)
