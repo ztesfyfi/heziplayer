@@ -25,4 +25,10 @@ interface TvBoxSiteDao {
 
     @Query("DELETE FROM tvbox_sites WHERE id = :siteId")
     suspend fun remove(siteId: String)
+
+    @Query("DELETE FROM tvbox_sites WHERE subscriptionId = :subscriptionId")
+    suspend fun removeForSubscription(subscriptionId: String)
+
+    @Query("SELECT * FROM tvbox_sites WHERE subscriptionId = :subscriptionId ORDER BY sortOrder ASC")
+    suspend fun getForSubscription(subscriptionId: String): List<TvBoxSiteEntity>
 }
