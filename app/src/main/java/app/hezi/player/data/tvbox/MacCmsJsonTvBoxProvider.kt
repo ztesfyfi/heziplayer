@@ -124,12 +124,12 @@ class MacCmsJsonTvBoxProvider(
 
     private fun parsePlaySources(flagsValue: String, urlsValue: String): List<TvBoxPlaySource> {
         if (flagsValue.isBlank() || urlsValue.isBlank()) return emptyList()
-        val flags = flagsValue.split("\\$\\$\\$")
+        val flags = flagsValue.split("\$\$\$")
         val sourceBlocks = urlsValue.split("\\$\\$\\$")
         return flags.mapIndexedNotNull { index, flag ->
             val block = sourceBlocks.getOrNull(index).orEmpty()
             val episodes = block.split("#").mapIndexedNotNull { episodeIndex, raw ->
-                val pair = raw.split("\\$", limit = 2)
+                val pair = raw.split("\$", limit = 2)
                 if (pair.size != 2 || pair[1].isBlank()) null
                 else TvBoxEpisode(
                     name = pair[0].ifBlank { "第 ${episodeIndex + 1} 集" },
