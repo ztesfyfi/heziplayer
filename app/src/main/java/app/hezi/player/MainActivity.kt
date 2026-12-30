@@ -39,6 +39,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
 import app.hezi.player.domain.error.AppErrorReporter
+import app.hezi.player.domain.model.Episode
 import app.hezi.player.domain.model.IptvChannel
 import app.hezi.player.domain.model.MediaId
 import app.hezi.player.domain.model.MediaKind
@@ -151,7 +152,7 @@ private fun HeziPlayerApp(activity: ComponentActivity) {
                     val webPageUrl = if (playerPreferences.defaultEngine == "WEBVIEW") {
                         WebPlayerUrlTemplate.expand(playerPreferences.webPlayerUrlTemplate, url.url)
                     } else null
-                    PlaybackSession(mediaId, title, poster, episodeId, episodeTitle, url, webPageUrl)
+                    PlaybackSession(mediaId, title, poster, episodeId, episodeTitle, url, webPageUrl, episodes, episodeIndex)
                 },
                 playbackSession = playbackSession,
                 onPlaybackSessionChange = { playbackSession = it }
@@ -173,7 +174,7 @@ private fun HeziPlayerNavigation(
     onSearchChange: (String) -> Unit,
     selectedDestination: Destination,
     onDestinationSelected: (Destination) -> Unit,
-    createPlaybackSession: (String, String, String?, String, String, PlaybackUrl) -> PlaybackSession,
+    createPlaybackSession: (String, String, String?, String, String, PlaybackUrl, List<Episode>, Int) -> PlaybackSession,
     playbackSession: PlaybackSession?,
     onPlaybackSessionChange: (PlaybackSession?) -> Unit
 ) {
@@ -209,15 +210,17 @@ private fun HeziPlayerNavigation(
                 channel.logoUrl,
                 channel.id,
                 "直播",
-                PlaybackUrl(channel.streamUrl, channel.headers)
+                PlaybackUrl(channel.streamUrl, channel.headers),
+                emptyList(),
+                -1
             )
         )
         navController.navigate(AppRoute.PLAYER)
     }
-    val openPlayback: (PlaybackUrl, app.hezi.player.domain.model.MediaItem, app.hezi.player.domain.model.Episode) -> Unit =
-        { url, media, episode ->
+    val openPlayback: (PlaybackUrl, app.hezi.player.domain.model.MediaItem, app.hezi.player.domain.model.Episode, List<Episode>, Int) -> Unit =
+        { url, media, episode, episodes, episodeIndex ->
             onPlaybackSessionChange(
-                createPlaybackSession(media.id, media.title, media.posterUrl, episode.id, episode.title, url)
+                createPlaybackSession(media.id, media.title, media.posterUrl, episode.id, episode.title, url, episodes, episodeIndex)
             )
             navController.navigate(AppRoute.PLAYER)
         }
@@ -292,7 +295,7 @@ private fun androidx.navigation.NavGraphBuilder.addAppDestinations(
     onSearchChange: (String) -> Unit,
     onOpenDetail: (String) -> Unit,
     onPlayChannel: (IptvChannel) -> Unit,
-    onPlay: (PlaybackUrl, app.hezi.player.domain.model.MediaItem, app.hezi.player.domain.model.Episode) -> Unit,
+    onPlay: (PlaybackUrl, app.hezi.player.domain.model.MediaItem, app.hezi.player.domain.model.Episode, List<Episode>, Int) -> Unit,
     navController: NavHostController,
     horizontalPadding: androidx.compose.ui.unit.Dp,
     twoPaneDetail: Boolean
