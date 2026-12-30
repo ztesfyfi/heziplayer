@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.hezi.player.data.local.entity.IptvSourceEntity
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -29,7 +30,7 @@ class HeziDatabaseMigrationTest {
         try {
             val favorite = database.favoriteDao().observeAll()
             val progress = database.watchProgressDao().get("provider:movie")
-            val site = database.tvBoxSiteDao().getById("site-1")
+            val site = database.tvBoxSiteDao().getEnabled().singleOrNull { it.id == "site-1" }
             val iptv = database.iptvSourceDao().getById("iptv-1")
 
             assertEquals("Saved favorite", favorite.first().single().title)
