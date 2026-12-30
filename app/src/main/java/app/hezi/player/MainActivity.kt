@@ -35,12 +35,15 @@ import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hezi.player.data.tvbox.TvBoxConfigRepository
+import app.hezi.player.domain.error.AppErrorReporter
 import app.hezi.player.domain.model.MediaItem
 import app.hezi.player.domain.model.MediaDetail
 import app.hezi.player.domain.repository.MediaSection
@@ -107,10 +111,19 @@ private fun HeziPlayerApp(activity: ComponentActivity) {
     var selectedItemId by rememberSaveable { mutableStateOf<String?>(null) }
     var searchText by rememberSaveable { mutableStateOf("") }
     val destination = Destination.valueOf(destinationName)
+    val errorReporter: AppErrorReporter = koinInject()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(errorReporter) {
+        errorReporter.errors.collect { error ->
+            snackbarHostState.showSnackbar(error.message)
+        }
+    }
 
     BackHandler(enabled = selectedItemId != null) { selectedItemId = null }
 
     Surface(modifier = Modifier.fillMaxSize(), color = AppBg) {
+        Box(Modifier.fillMaxSize()) {
         if (useRail) {
             Row(Modifier.fillMaxSize()) {
                 NavigationRail(
@@ -147,6 +160,11 @@ private fun HeziPlayerApp(activity: ComponentActivity) {
                     selectedItemId = null
                 }
             }
+        }
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
+        )
         }
     }
 }
