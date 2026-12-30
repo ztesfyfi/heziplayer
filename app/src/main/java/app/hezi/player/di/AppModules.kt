@@ -17,6 +17,7 @@ import app.hezi.player.ui.home.HomeViewModel
 import app.hezi.player.ui.detail.DetailViewModel
 import app.hezi.player.ui.search.SearchViewModel
 import app.hezi.player.ui.library.LibraryViewModel
+import app.hezi.player.ui.settings.SettingsViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
@@ -42,4 +43,5 @@ val appModule = module {
     viewModel { DetailViewModel(get(), get(), get()) }
     viewModel { SearchViewModel(get(), get()) }
     viewModel { LibraryViewModel(get()) }
+    viewModel { SettingsViewModel(get()) }
 }
