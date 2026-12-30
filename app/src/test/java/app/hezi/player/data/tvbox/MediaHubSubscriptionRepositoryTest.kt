@@ -143,7 +143,7 @@ class MediaHubSubscriptionRepositoryTest {
             "Slow NAS",
             "http://192.168.1.30:8080/p/slow.json"
         )
-        http.response = NetworkTextResponse(200, payload("last-good"), "\\"etag-1\\"", null, "1")
+        http.response = NetworkTextResponse(200, payload("last-good"), "\"etag-1\"", null, "1")
         assertTrue(repository.refresh(subscription.id) is SubscriptionRefreshResult.Updated)
         val lastGoodSites = database.tvBoxSiteDao().getForSubscription(subscription.id)
 
