@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -217,7 +218,7 @@ private fun DetailSources(detail: MediaDetail, onPlay: (Episode) -> Unit) {
         detail.playSources.forEach { source ->
             Column(
                 Modifier.fillMaxWidth().padding(bottom = 12.dp)
-                    .background(SurfaceBg, RoundedCornerShape(12.dp)).padding(14.dp)
+                    .background(SurfaceBg, RoundedCornerShape(12.dp)).padding(14.dp).focusGroup()
             ) {
                 Text(source.name, color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
