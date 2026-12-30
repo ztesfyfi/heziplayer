@@ -64,6 +64,11 @@ import app.hezi.player.ui.navigation.Destination
 import app.hezi.player.ui.navigation.NavigationRail
 import app.hezi.player.ui.navigation.BottomNavigation
 import app.hezi.player.ui.theme.AppBg
+import app.hezi.player.ui.theme.SurfaceBg
+import app.hezi.player.ui.theme.SurfaceAlt
+import app.hezi.player.ui.theme.Accent
+import app.hezi.player.ui.theme.TextMuted
+import app.hezi.player.ui.theme.TextMain
 import app.hezi.player.ui.home.HomeViewModel
 import app.hezi.player.ui.detail.DetailViewModel
 import app.hezi.player.ui.search.SearchViewModel
