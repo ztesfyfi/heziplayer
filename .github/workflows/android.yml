@@ -35,6 +35,13 @@ jobs:
       - name: Build debug APK and run unit tests
         run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
 
+      - name: Upload generated Room schema
+        uses: actions/upload-artifact@v4
+        with:
+          name: HeziPlayer-room-schema
+          path: app/schemas/**/*.json
+          if-no-files-found: error
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
