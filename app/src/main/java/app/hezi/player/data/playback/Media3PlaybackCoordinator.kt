@@ -3,29 +3,22 @@ package app.hezi.player.data.playback
 import android.content.Context
 import android.net.Uri
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
-import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
-import androidx.media3.common.TrackSelectionOverride
-import androidx.media3.common.Tracks
-import androidx.media3.common.Format
-import androidx.media3.common.MimeTypes
-import androidx.media3.common.TrackSelectionOverride
-import androidx.media3.common.Tracks
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import app.hezi.player.domain.error.AppErrorCategory
 import app.hezi.player.domain.error.AppErrorReporter
-import app.hezi.player.domain.model.PlaybackUrl
 import app.hezi.player.domain.playback.PlaybackCoordinator
 import app.hezi.player.domain.playback.PlaybackSource
 import app.hezi.player.domain.playback.PlaybackState
-import app.hezi.player.domain.playback.PlaybackTrack
-import app.hezi.player.domain.playback.PlaybackTrackType
 import app.hezi.player.domain.playback.PlaybackTrack
 import app.hezi.player.domain.playback.PlaybackTrackType
 import kotlinx.coroutines.CoroutineScope
@@ -55,7 +48,6 @@ class Media3PlaybackCoordinator(
     private val listener = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) = publishState()
         override fun onIsPlayingChanged(isPlaying: Boolean) = publishState()
-        override fun onTracksChanged(tracks: Tracks) = publishState()
         override fun onTracksChanged(tracks: Tracks) = publishState()
 
         override fun onPlayerError(error: PlaybackException) {
@@ -115,7 +107,8 @@ class Media3PlaybackCoordinator(
                 .setUri(uri)
                 .setSubtitleConfigurations(subtitleConfigurations)
                 .build()
-            val current = player ?: ExoPlayer.Builder(appContext)                .setMediaSourceFactory(mediaSourceFactory)
+            val current = player ?: ExoPlayer.Builder(appContext)
+                .setMediaSourceFactory(mediaSourceFactory)
                 .build()
                 .also {
                     player = it
@@ -126,7 +119,10 @@ class Media3PlaybackCoordinator(
             current.seekTo(startPositionMs.coerceAtLeast(0L))
             current.prepare()
             current.playWhenReady = true
-            mutableState.value = PlaybackState(isBuffering = true, positionMs = startPositionMs.coerceAtLeast(0L))
+            mutableState.value = PlaybackState(
+                isBuffering = true,
+                positionMs = startPositionMs.coerceAtLeast(0L)
+            )
         } catch (error: Throwable) {
             reportFailure(error.message ?: "无法启动播放器", error)
         }
@@ -155,10 +151,7 @@ class Media3PlaybackCoordinator(
 
     override fun selectTrack(type: PlaybackTrackType, trackId: String?) {
         val current = player ?: return
-        val trackType = when (type) {
-            PlaybackTrackType.AUDIO -> C.TRACK_TYPE_AUDIO
-            PlaybackTrackType.SUBTITLE -> C.TRACK_TYPE_TEXT
-        }
+        val trackType = if (type == PlaybackTrackType.AUDIO) C.TRACK_TYPE_AUDIO else C.TRACK_TYPE_TEXT
         if (trackId == null) {
             current.trackSelectionParameters = current.trackSelectionParameters.buildUpon()
                 .clearOverridesOfType(trackType)
@@ -171,33 +164,14 @@ class Media3PlaybackCoordinator(
         val groupIndex = parts.getOrNull(0)?.toIntOrNull() ?: return
         val trackIndex = parts.getOrNull(1)?.toIntOrNull() ?: return
         val group = current.currentTracks.groups.getOrNull(groupIndex) ?: return
-        if (group.type != trackType || trackIndex !in 0 until group.length || !group.isTrackSupported(trackIndex)) return
+        if (group.type != trackType || trackIndex !in 0 until group.length ||
+            !group.isTrackSupported(trackIndex)
+        ) return
         current.trackSelectionParameters = current.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(trackType, false)
             .clearOverridesOfType(trackType)
             .addOverride(TrackSelectionOverride(group.mediaTrackGroup, listOf(trackIndex)))
             .build()
-        publishState()
-    }
-
-    override fun selectTrack(type: PlaybackTrackType, trackId: String?) {
-        val current = player ?: return
-        val trackType = if (type == PlaybackTrackType.AUDIO) C.TRACK_TYPE_AUDIO else C.TRACK_TYPE_TEXT
-        if (trackId == null) {
-            current.trackSelectionParameters = current.trackSelectionParameters.buildUpon()
-                .clearOverridesOfType(trackType)
-                .setTrackTypeDisabled(trackType, type == PlaybackTrackType.SUBTITLE).build()
-            publishState()
-            return
-        }
-        val parts = trackId.split(':')
-        val groupIndex = parts.getOrNull(0)?.toIntOrNull() ?: return
-        val trackIndex = parts.getOrNull(1)?.toIntOrNull() ?: return
-        val group = current.currentTracks.groups.getOrNull(groupIndex) ?: return
-        if (group.type != trackType || trackIndex !in 0 until group.length || !group.isTrackSupported(trackIndex)) return
-        current.trackSelectionParameters = current.trackSelectionParameters.buildUpon()
-            .setTrackTypeDisabled(trackType, false).clearOverridesOfType(trackType)
-            .addOverride(TrackSelectionOverride(group.mediaTrackGroup, listOf(trackIndex))).build()
         publishState()
     }
 
@@ -218,6 +192,23 @@ class Media3PlaybackCoordinator(
     private fun publishState() {
         val current = player ?: return
         val duration = current.duration.takeUnless { it == C.TIME_UNSET || it < 0L } ?: 0L
+        val tracks = current.currentTracks.groups.flatMapIndexed { groupIndex, group ->
+            val type = when (group.type) {
+                C.TRACK_TYPE_AUDIO -> PlaybackTrackType.AUDIO
+                C.TRACK_TYPE_TEXT -> PlaybackTrackType.SUBTITLE
+                else -> null
+            } ?: return@flatMapIndexed emptyList()
+            (0 until group.length).filter(group::isTrackSupported).map { trackIndex ->
+                val format = group.getTrackFormat(trackIndex)
+                PlaybackTrack(
+                    id = "${groupIndex}:${trackIndex}",
+                    label = format.trackLabel(),
+                    type = type,
+                    language = format.language,
+                    selected = group.isTrackSelected(trackIndex)
+                )
+            }
+        }
         mutableState.value = mutableState.value.copy(
             isPlaying = current.isPlaying,
             isBuffering = current.playbackState == Player.STATE_BUFFERING,
@@ -225,63 +216,21 @@ class Media3PlaybackCoordinator(
             durationMs = duration,
             playbackSpeed = current.playbackParameters.speed,
             errorMessage = if (current.playbackState == Player.STATE_IDLE) mutableState.value.errorMessage else null,
-            tracks = current.currentTracks.groups.flatMapIndexed { groupIndex, group ->
-                val type = when (group.type) {
-                    C.TRACK_TYPE_AUDIO -> PlaybackTrackType.AUDIO
-                    C.TRACK_TYPE_TEXT -> PlaybackTrackType.SUBTITLE
-                    else -> null
-                } ?: return@flatMapIndexed emptyList()
-                (0 until group.length).filter(group::isTrackSupported).map { trackIndex ->
-                    val format = group.getTrackFormat(trackIndex)
-                    PlaybackTrack(
-                        id = "$" + "groupIndex:$" + "trackIndex",
-                        label = format.trackLabel(),
-                        type = type,
-                        language = format.language,
-                        selected = group.isTrackSelected(trackIndex)
-                    )
-                }
-            }        )
+            tracks = tracks
+        )
     }
 
     private fun Format.trackLabel(): String {
         val languageName = language?.takeIf { it.isNotBlank() && it != "und" }
         val detail = when {
-            channelCount > 0 -> "$" + "channelCount 声道"
-            sampleRate > 0 -> "$" + "{sampleRate / 1000} kHz"
+            channelCount > 0 -> "$channelCount 声道"
+            sampleRate > 0 -> "${sampleRate / 1000} kHz"
             else -> null
         }
         return listOfNotNull(label?.takeIf(String::isNotBlank), languageName, detail)
-            .distinct().joinToString(" · ").ifBlank { "未命名音轨" }
-    }
-
-    private fun Format.trackLabel(): String {
-        val languageName = language?.takeIf { it.isNotBlank() && it != "und" }
-        val detail = when {
-            channelCount > 0 -> "${'
-        mutableState.value = mutableState.value.copy(
-            isPlaying = false,
-            isBuffering = false,
-            errorMessage = message
-        )
-        errorReporter.report(AppErrorCategory.PLAYBACK, message, cause)
-    }
-}
-}channelCount 声道"
-            sampleRate > 0 -> "${'
-        mutableState.value = mutableState.value.copy(
-            isPlaying = false,
-            isBuffering = false,
-            errorMessage = message
-        )
-        errorReporter.report(AppErrorCategory.PLAYBACK, message, cause)
-    }
-}
-}{sampleRate / 1000} kHz"
-            else -> null
-        }
-        return listOfNotNull(label?.takeIf(String::isNotBlank), languageName, detail)
-            .distinct().joinToString(" · ").ifBlank { "未命名音轨" }
+            .distinct()
+            .joinToString(" · ")
+            .ifBlank { "未命名音轨" }
     }
 
     private fun reportFailure(message: String, cause: Throwable? = null) {
