@@ -3,6 +3,8 @@ package app.hezi.player.data.playback
 import java.io.IOException
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
@@ -101,13 +103,13 @@ class PlaybackRedirectInterceptorTest {
     fun rejectsHttpsDowngradeAtPolicyBoundary() {
         assertTrue(
             PlaybackRedirectPolicy.isHttpsDowngrade(
-                okhttp3.HttpUrl.get("https://media.example/master.m3u8"),
-                okhttp3.HttpUrl.get("http://media.example/master.m3u8")
+                "https://media.example/master.m3u8".toHttpUrl(),
+                "http://media.example/master.m3u8".toHttpUrl()
             )
         )
     }
 
-    private fun client(origin: okhttp3.HttpUrl, headers: Map<String, String>) = OkHttpClient.Builder()
+    private fun client(origin: HttpUrl, headers: Map<String, String>) = OkHttpClient.Builder()
         .followRedirects(false)
         .followSslRedirects(false)
         .addInterceptor(PlaybackRedirectInterceptor(origin, headers))
