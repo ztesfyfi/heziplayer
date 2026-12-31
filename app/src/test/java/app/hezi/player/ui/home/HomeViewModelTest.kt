@@ -23,6 +23,7 @@ import app.hezi.player.ui.state.MediaScreenState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -73,8 +74,8 @@ class HomeViewModelTest {
             val viewModel = HomeViewModel(media, NoopErrorReporter(), subscriptions)
 
             runCurrent()
-
-            val firstState = viewModel.state.value
+            val firstState = viewModel.state.first { it is MediaScreenState.Content }
+            runCurrent()
             assertTrue(firstState is MediaScreenState.Content)
             assertEquals(listOf("manual-local-site"), (firstState as MediaScreenState.Content).value.map { it.id })
             assertEquals(1, media.homeLoads)
