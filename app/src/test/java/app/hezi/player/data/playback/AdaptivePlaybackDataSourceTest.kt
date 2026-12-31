@@ -79,6 +79,36 @@ class AdaptivePlaybackDataSourceTest {
         assertEquals("dash-secret", server.takeRequest().getHeader("X-Api-Key"))
     }
 
+    @Test
+    fun adaptiveKeyAndSegmentRequestsDoNotLeakCredentialsAcrossOrigins() {
+        val originServer = MockWebServer()
+        val externalServer = MockWebServer()
+        originServer.start()
+        externalServer.start()
+        try {
+            originServer.enqueue(MockResponse().setResponseCode(200).setBody("origin"))
+            externalServer.enqueue(MockResponse().setResponseCode(200).setBody("key-bytes"))
+            externalServer.enqueue(MockResponse().setResponseCode(200).setBody("segment-bytes"))
+
+            val stream = PlaybackUrl(
+                url = originServer.url("/master.m3u8").toString(),
+                headers = mapOf(
+                    "Authorization" to "Bearer private-stream-token",
+                    "X-Api-Key" to "private-api-key"
+                )
+            )
+            val factory = PlaybackHttpDataSourceFactory.create(stream)
+
+            assertEquals("key-bytes", read(factory.createDataSource(), externalServer.url("/keys/enc.key").toString()))
+            assertEquals("segment-bytes", read(factory.createDataSource(), externalServer.url("/segments/chunk.m4s").toString()))
+            assertTrue(externalServer.takeRequest().getHeader("Authorization").isNullOrBlank())
+            assertTrue(externalServer.takeRequest().getHeader("X-Api-Key").isNullOrBlank())
+        } finally {
+            originServer.shutdown()
+            externalServer.shutdown()
+        }
+    }
+
     private fun read(dataSource: androidx.media3.datasource.DataSource, url: String): String {
         val output = ByteArrayOutputStream()
         val buffer = ByteArray(4096)
