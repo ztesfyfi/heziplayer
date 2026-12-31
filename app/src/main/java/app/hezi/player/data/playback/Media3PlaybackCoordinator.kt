@@ -110,10 +110,21 @@ class Media3PlaybackCoordinator(
                 .setUri(uri)
                 .setSubtitleConfigurations(subtitleConfigurations)
                 .build()
-            val current = player ?: ExoPlayer.Builder(appContext)
+            // The redirect interceptor captures this stream's origin and headers.
+            // Never reuse a player created for a previous stream, or HLS/DASH child
+            // requests may keep using stale credentials and redirect policy.
+            val previousTrackSelectionParameters = player?.trackSelectionParameters
+            player?.let { previous ->
+                previous.removeListener(listener)
+                previous.release()
+            }
+            val current = ExoPlayer.Builder(appContext)
                 .setMediaSourceFactory(mediaSourceFactory)
                 .build()
                 .also {
+                    previousTrackSelectionParameters?.let { parameters ->
+                        it.trackSelectionParameters = parameters
+                    }
                     player = it
                     it.addListener(listener)
                 }
