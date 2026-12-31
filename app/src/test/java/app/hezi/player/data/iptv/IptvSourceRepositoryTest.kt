@@ -70,7 +70,7 @@ class IptvSourceRepositoryTest {
     @Test
     fun disabledSourceCannotBeLoadedAndCanBeRemoved() = runBlocking {
         val dao = FakeDao()
-        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient())
+        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient(), FakeCipher())
         val result = repository.importPlaylist(
             "测试直播", IptvFormat.TXT, "#新闻#\n新闻台,https://stream.example/news.m3u8"
         )
@@ -95,7 +95,7 @@ class IptvSourceRepositoryTest {
             updatedAtEpochMs = 1L,
             epgContent = xml
         )
-        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient())
+        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient(), FakeCipher())
 
         val guide = repository.loadEpg("saved")
 
@@ -105,7 +105,7 @@ class IptvSourceRepositoryTest {
     @Test
     fun epgImportFailsIfSourceWasDeletedBeforeSave() = runBlocking {
         val dao = FakeDao()
-        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient())
+        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient(), FakeCipher())
         val xml = """<tv><programme channel="cctv1" start="20261230120000 +0000" stop="20261230130000 +0000"><title>午间新闻</title></programme></tv>"""
 
         try {
@@ -157,7 +157,7 @@ class IptvSourceRepositoryTest {
     @Test
     fun rejectsOversizedLocalPlaylistBeforePersisting() = runBlocking {
         val dao = FakeDao()
-        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient())
+        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient(), FakeCipher())
         val oversized = "x".repeat(20 * 1024 * 1024 + 1)
 
         assertThrows(IllegalArgumentException::class.java) {
@@ -174,7 +174,7 @@ class IptvSourceRepositoryTest {
             content = "#EXTM3U\\n#EXTINF:-1,频道\\nhttps://stream.example/live.m3u8",
             updatedAtEpochMs = 1L
         )
-        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient())
+        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient(), FakeCipher())
         val oversized = "x".repeat(50 * 1024 * 1024 + 1)
 
         assertThrows(IllegalArgumentException::class.java) {
@@ -186,13 +186,13 @@ class IptvSourceRepositoryTest {
     @Test
     fun identicalImportsHaveStableIdentity() = runBlocking {
         val dao = FakeDao()
-        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient())
+        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient(), FakeCipher())
         val content = "#EXTM3U\n#EXTINF:-1,新闻台\nhttps://stream.example/news.m3u8"
         val first = repository.importPlaylist("相同", IptvFormat.M3U, content)
         val second = repository.importPlaylist("相同", IptvFormat.M3U, content)
 
         assertEquals(first.id, second.id)
         assertEquals(1, dao.rows.size)
-        assertTrue(dao.rows.values.single().content == content)
+        assertEquals(content, FakeCipher().decrypt(dao.rows.values.single().content, "hezi-iptv-v1:${first.id}:playlist"))
     }
 }
