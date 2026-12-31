@@ -77,7 +77,7 @@ class IptvSourceRepository(
 
     suspend fun importPlaylist(name: String, format: IptvFormat, content: String): IptvSourceSummary {
         require(content.toByteArray(Charsets.UTF_8).size <= MAX_PLAYLIST_BYTES) {
-            "播放列表超过 \${MAX_PLAYLIST_BYTES / (1024 * 1024)} MiB 限制"
+            "播放列表超过 ${MAX_PLAYLIST_BYTES / (1024 * 1024)} MiB 限制"
         }
         val groups = withContext(Dispatchers.Default) { parser.parse(content, format) }
         val safeName = name.trim().ifBlank { "IPTV 播放列表" }
@@ -141,7 +141,7 @@ class IptvSourceRepository(
 
     internal suspend fun persistEpgContent(sourceId: String, content: String): EpgGuide {
         require(content.toByteArray(Charsets.UTF_8).size <= MAX_EPG_BYTES) {
-            "XMLTV 节目单超过 \${MAX_EPG_BYTES / (1024 * 1024)} MiB 限制"
+            "XMLTV 节目单超过 ${MAX_EPG_BYTES / (1024 * 1024)} MiB 限制"
         }
         val guide = withContext(Dispatchers.Default) { epgParser.parse(content) }
         require(guide.programmes.isNotEmpty()) { "XMLTV 文件中没有有效节目数据" }
