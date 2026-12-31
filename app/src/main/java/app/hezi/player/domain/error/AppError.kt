@@ -2,6 +2,8 @@ package app.hezi.player.domain.error
 
 import kotlinx.coroutines.flow.SharedFlow
 
+class MediaSourceUnavailableException(message: String = "播放源已停用或不存在") : IllegalStateException(message)
+
 enum class AppErrorCategory {
     NETWORK,
     SOURCE_CONFIG,
