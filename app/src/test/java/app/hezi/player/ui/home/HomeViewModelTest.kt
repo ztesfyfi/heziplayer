@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.hezi.player.data.local.HeziDatabase
+import app.hezi.player.data.local.entity.TvBoxSiteEntity
 import app.hezi.player.data.network.NetworkAccessPolicy
 import app.hezi.player.data.network.NetworkTextClient
 import app.hezi.player.data.network.NetworkTextResponse
@@ -45,6 +46,19 @@ class HomeViewModelTest {
             .allowMainThreadQueries()
             .build()
         try {
+            database.tvBoxSiteDao().upsert(
+                TvBoxSiteEntity(
+                    id = "manual-local-site",
+                    name = "Manual local site",
+                    baseUrl = "http://192.168.1.30:8080/api.php",
+                    apiType = "MACCMS_JSON",
+                    enabled = true,
+                    sortOrder = 0,
+                    subscriptionId = null,
+                    optionsJson = "{}",
+                    updatedAtEpochMs = 1L
+                )
+            )
             val network = DelayedNetworkTextClient()
             val subscriptions = MediaHubSubscriptionRepository(
                 database,
@@ -55,14 +69,14 @@ class HomeViewModelTest {
                 "Private NAS",
                 "http://192.168.1.20:8767/p/private-token.json"
             )
-            val media = SequencedMediaRepository()
+            val media = RoomBackedMediaRepository(database)
             val viewModel = HomeViewModel(media, NoopErrorReporter(), subscriptions)
 
             runCurrent()
 
             val firstState = viewModel.state.value
             assertTrue(firstState is MediaScreenState.Content)
-            assertEquals("persisted-local-site", (firstState as MediaScreenState.Content).value.single().id)
+            assertEquals(listOf("manual-local-site"), (firstState as MediaScreenState.Content).value.map { it.id })
             assertEquals(1, media.homeLoads)
             assertEquals(1, network.requests)
 
@@ -70,7 +84,9 @@ class HomeViewModelTest {
 
             val finalState = viewModel.state.value
             assertTrue(finalState is MediaScreenState.Content)
-            assertEquals("refreshed-site", (finalState as MediaScreenState.Content).value.single().id)
+            assertEquals(setOf("manual-local-site"), (firstState as MediaScreenState.Content).value.map { it.id }.toSet())
+            assertEquals(2, (finalState as MediaScreenState.Content).value.size)
+            assertTrue((finalState as MediaScreenState.Content).value.any { it.id != "manual-local-site" })
             assertEquals(2, media.homeLoads)
         } finally {
             database.close()
@@ -78,13 +94,16 @@ class HomeViewModelTest {
         }
     }
 
-    private class SequencedMediaRepository : MediaRepository {
+    private class RoomBackedMediaRepository(
+        private val database: HeziDatabase
+    ) : MediaRepository {
         var homeLoads = 0
 
         override suspend fun getHomeSections(): List<MediaSection> {
             homeLoads += 1
-            val id = if (homeLoads == 1) "persisted-local-site" else "refreshed-site"
-            return listOf(MediaSection(id, id, emptyList()))
+            return database.tvBoxSiteDao().getEnabled().map { site ->
+                MediaSection(site.id, site.name, emptyList())
+            }
         }
 
         override suspend fun getCategories(): List<MediaCategory> = error("Not used")
