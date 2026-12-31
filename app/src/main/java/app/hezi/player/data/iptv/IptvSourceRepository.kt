@@ -29,7 +29,8 @@ class IptvSourceRepository(
     private val dao: IptvSourceDao,
     private val parser: IptvPlaylistParser,
     private val epgParser: XmlTvEpgParser,
-    private val networkClient: NetworkClient
+    private val networkClient: NetworkClient,
+    private val contentCipher: IptvContentCipher
 ) {
     // Keep only lightweight counts, not parsed channel lists, to avoid retaining large playlists in memory.
     private data class SummaryCacheEntry(
@@ -68,22 +69,25 @@ class IptvSourceRepository(
         withContext(Dispatchers.Default) {
             val activeIds = rows.mapTo(HashSet()) { it.id }
             synchronized(summaryCache) { summaryCache.keys.retainAll(activeIds) }
-            rows.map(::summarize)
+            val summaries = ArrayList<IptvSourceSummary>(rows.size)
+            for (row in rows) summaries += summarize(decodeAndMigrate(row))
+            summaries
         }
     }
 
     suspend fun importPlaylist(name: String, format: IptvFormat, content: String): IptvSourceSummary {
         require(content.toByteArray(Charsets.UTF_8).size <= MAX_PLAYLIST_BYTES) {
-            "播放列表超过 \${MAX_PLAYLIST_BYTES / (1024 * 1024)} MiB 限制"
+            "播放列表超过 ${MAX_PLAYLIST_BYTES / (1024 * 1024)} MiB 限制"
         }
         val groups = withContext(Dispatchers.Default) { parser.parse(content, format) }
         val safeName = name.trim().ifBlank { "IPTV 播放列表" }
         val id = stableId(safeName + "|" + format.name + "|" + content)
+        val encryptedContent = contentCipher.encrypt(content, aad(id, "playlist"))
         dao.upsert(
             IptvSourceEntity(
-                id = id, name = safeName, format = format.name, content = content,
+                id = id, name = safeName, format = format.name, content = encryptedContent,
                 enabled = true, sortOrder = dao.getAll().size,
-                updatedAtEpochMs = System.currentTimeMillis()
+                updatedAtEpochMs = System.currentTimeMillis(), contentEncrypted = true
             )
         )
         return IptvSourceSummary(id, safeName, format, true, groups.size, groups.sumOf { it.channels.size })
@@ -95,8 +99,9 @@ class IptvSourceRepository(
     }
 
     suspend fun loadGroups(sourceId: String): List<IptvGroup> {
-        val row = dao.getById(sourceId) ?: throw IllegalArgumentException("找不到 IPTV 数据源")
-        check(row.enabled) { "该 IPTV 数据源已停用" }
+        val stored = dao.getById(sourceId) ?: throw IllegalArgumentException("找不到 IPTV 数据源")
+        check(stored.enabled) { "该 IPTV 数据源已停用" }
+        val row = decodeAndMigrate(stored)
         return withContext(Dispatchers.Default) { parser.parse(row.content, IptvFormat.valueOf(row.format)) }
     }
 
@@ -124,8 +129,8 @@ class IptvSourceRepository(
             .appendQueryParameter("output", "m3u8")
             .build().toString()
         val playlist = fetchConfiguredText(playlistUrl, "下载 Xtream Codes 播放列表失败", 30_000)
-        // Xtream credentials may be embedded in returned stream URLs. The playlist is stored locally
-        // to keep channels playable; Android app backup is disabled to avoid cloud backup exposure.
+        // Xtream credentials may be embedded in returned stream URLs; importPlaylist encrypts
+        // the complete playlist before it is persisted in Room.
         return importPlaylist(name, IptvFormat.M3U, playlist)
     }
 
@@ -136,17 +141,21 @@ class IptvSourceRepository(
 
     internal suspend fun persistEpgContent(sourceId: String, content: String): EpgGuide {
         require(content.toByteArray(Charsets.UTF_8).size <= MAX_EPG_BYTES) {
-            "XMLTV 节目单超过 \${MAX_EPG_BYTES / (1024 * 1024)} MiB 限制"
+            "XMLTV 节目单超过 ${MAX_EPG_BYTES / (1024 * 1024)} MiB 限制"
         }
         val guide = withContext(Dispatchers.Default) { epgParser.parse(content) }
         require(guide.programmes.isNotEmpty()) { "XMLTV 文件中没有有效节目数据" }
-        val updatedRows = dao.updateEpg(sourceId, content, System.currentTimeMillis())
+        val stored = dao.getById(sourceId) ?: throw IllegalStateException("IPTV 数据源已删除，未能保存 EPG 节目单")
+        decodeAndMigrate(stored)
+        val encryptedEpg = contentCipher.encrypt(content, aad(sourceId, "epg"))
+        val updatedRows = dao.updateEpg(sourceId, encryptedEpg, System.currentTimeMillis())
         check(updatedRows == 1) { "IPTV 数据源已删除，未能保存 EPG 节目单" }
         return guide
     }
 
     suspend fun loadEpg(sourceId: String): EpgGuide {
-        val row = dao.getById(sourceId) ?: throw IllegalArgumentException("找不到 IPTV 数据源")
+        val stored = dao.getById(sourceId) ?: throw IllegalArgumentException("找不到 IPTV 数据源")
+        val row = decodeAndMigrate(stored)
         val content = row.epgContent?.takeIf(String::isNotBlank) ?: return EpgGuide(emptyMap(), emptyMap())
         return withContext(Dispatchers.Default) { epgParser.parse(content) }
     }
@@ -172,7 +181,7 @@ class IptvSourceRepository(
                 accept = "application/vnd.apple.mpegurl, application/xml, text/xml, text/plain, */*",
                 // These URLs are explicitly entered by the user. Permit Docker, NAS and LAN
                 // endpoints (including private IPv4, IPv6 ULA and link-local addresses).
-                // Redirects remain disabled and DNS results are validated by PolicyDns.
+                // Redirects are followed manually only after each target is URI- and DNS/IP-policy validated.
                 accessPolicy = NetworkAccessPolicy.USER_CONFIGURED
             )
         } catch (error: IOException) {
@@ -187,6 +196,35 @@ class IptvSourceRepository(
     suspend fun remove(id: String) {
         dao.remove(id)
     }
+
+
+    /**
+     * V4 rows are plaintext. Encrypt them on first read and atomically replace both payload columns.
+     * If the Keystore key is unavailable, decryption fails closed and the database row is untouched.
+     */
+    private suspend fun decodeAndMigrate(row: IptvSourceEntity): IptvSourceEntity {
+        if (row.contentEncrypted) {
+            return row.copy(
+                content = contentCipher.decrypt(row.content, aad(row.id, "playlist")),
+                epgContent = row.epgContent?.let { contentCipher.decrypt(it, aad(row.id, "epg")) }
+            )
+        }
+        val encryptedPlaylist = contentCipher.encrypt(row.content, aad(row.id, "playlist"))
+        val encryptedEpg = row.epgContent?.let { contentCipher.encrypt(it, aad(row.id, "epg")) }
+        val updated = dao.updateEncryptedContent(
+            row.id, encryptedPlaylist, encryptedEpg, System.currentTimeMillis()
+        )
+        if (updated == 1) return row.copy(contentEncrypted = true)
+
+        // Another reader may have completed the same migration. Reload rather than
+        // overwriting a newer EPG payload with the stale plaintext row we originally read.
+        val latest = dao.getById(row.id)
+            ?: throw IllegalStateException("IPTV 数据源已删除，未能完成本地加密迁移")
+        check(latest.contentEncrypted) { "IPTV 数据源加密迁移状态发生变化，请重试" }
+        return decodeAndMigrate(latest)
+    }
+
+    private fun aad(sourceId: String, field: String): String = "hezi-iptv-v1:$sourceId:$field"
 
     private companion object {
         const val MAX_PLAYLIST_BYTES = 20 * 1024 * 1024

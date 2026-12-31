@@ -21,6 +21,9 @@ interface IptvSourceDao {
     @Query("UPDATE iptv_sources SET epgContent = :content, epgUpdatedAtEpochMs = :updatedAt WHERE id = :id")
     suspend fun updateEpg(id: String, content: String, updatedAt: Long): Int
 
+    @Query("UPDATE iptv_sources SET content = :content, epgContent = :epgContent, contentEncrypted = 1, updatedAtEpochMs = :updatedAt WHERE id = :id AND contentEncrypted = 0")
+    suspend fun updateEncryptedContent(id: String, content: String, epgContent: String?, updatedAt: Long): Int
+
     @Query("DELETE FROM iptv_sources WHERE id = :id")
     suspend fun remove(id: String)
 }

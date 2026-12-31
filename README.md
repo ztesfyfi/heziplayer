@@ -54,6 +54,7 @@ The following reflects code merged into `main`. Open pull requests and physical-
 - M3U/M3U8 and TXT playlist parsing.
 - HTTP(S) playlist import and Xtream Codes playlist retrieval.
 - Room-backed source persistence and source management.
+- Playlist and XMLTV payloads are encrypted at rest with Android Keystore AES-GCM; existing plaintext rows are encrypted on first access.
 - XMLTV parsing and EPG programme display in the live-channel list.
 - Dedicated first-level IPTV navigation destination.
 - Import-size limits, off-main-thread parsing, and source-deletion race protection.
@@ -72,16 +73,16 @@ Network interruption recovery, bounded retry/source fallback, process recreation
 
 ### Persistence
 
-Room database: `hezi-player.db`, schema version 3. Migrations 1→2 and 2→3 are registered and the v1→v3 migration regression test is merged. The generated v3 schema is available as a CI artifact; the repository JSON file is still pending.
+Room database: `hezi-player.db`, schema version 5. Migrations 1→2 through 4→5 are registered and legacy v4 IPTV payloads remain readable, then migrate to Keystore AES-GCM encryption on first access. The v5 schema is generated and verified by CI.
 
 | Table | Purpose |
 |---|---|
 | `favorites` | Saved media and source identity |
 | `watch_progress` | Resume position and watch history |
 | `tvbox_sites` | Imported TVBox site definitions and enable/order state |
-| `iptv_sources` | IPTV playlist/source definitions and EPG content |
+| `iptv_sources` | IPTV playlist/source definitions and encrypted playlist/EPG content |
 
-DataStore stores playback engine, speed, preferred quality, subtitle settings, resume/autoplay behavior, and the WebView URL template. The generated Room schema artifact and migration verification are available from CI; committing the generated JSON schema into the repository remains outstanding.
+DataStore stores playback engine, speed, preferred quality, subtitle settings, resume/autoplay behavior, and the WebView URL template. The generated Room schema artifact and migration verification are available from CI; the v5 schema JSON is pending generated-artifact review.
 
 ## Architecture
 
