@@ -44,7 +44,7 @@ internal class PlaybackRedirectInterceptor(
                 response.close()
                 throw IOException("播放服务器返回无效的重定向地址")
             }
-            if (request.url.isHttps && !nextUrl.isHttps) {
+            if (PlaybackRedirectPolicy.isHttpsDowngrade(request.url, nextUrl)) {
                 response.close()
                 throw IOException("已拒绝播放地址从 HTTPS 降级到 HTTP")
             }
@@ -86,4 +86,7 @@ internal object PlaybackRedirectPolicy {
         first.scheme == second.scheme &&
             first.host.equals(second.host, ignoreCase = true) &&
             first.port == second.port
+
+    fun isHttpsDowngrade(first: okhttp3.HttpUrl, second: okhttp3.HttpUrl): Boolean =
+        first.isHttps && !second.isHttps
 }
