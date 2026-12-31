@@ -18,6 +18,7 @@ import app.hezi.player.data.tvbox.TvBoxConfigRepository
 import app.hezi.player.data.tvbox.TvBoxJsonConfigParser
 import app.hezi.player.data.tvbox.TvBoxMediaRepository
 import app.hezi.player.data.tvbox.TvBoxProviderFactory
+import app.hezi.player.data.tvbox.TvBoxProviderSource
 import app.hezi.player.domain.error.AppErrorReporter
 import app.hezi.player.domain.local.LocalMediaStore
 import app.hezi.player.domain.repository.MediaRepository
@@ -59,6 +60,7 @@ val appModule = module {
     single { TvBoxConfigRepository(get(), get(), get()) }
     single { MediaHubSubscriptionRepository(get(), get(), get()) }
     single { TvBoxProviderFactory(get(), get()) }
+    single<TvBoxProviderSource> { get<TvBoxProviderFactory>() }
     single<MediaRepository> { TvBoxMediaRepository(get(), get()) }
     viewModel { HomeViewModel(get(), get(), get()) }
     viewModel { BrowseViewModel(get(), get()) }
