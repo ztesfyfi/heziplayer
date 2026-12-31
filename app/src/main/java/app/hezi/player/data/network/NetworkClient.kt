@@ -129,12 +129,11 @@ class NetworkClient(
                 } catch (error: IllegalArgumentException) {
                     throw IOException("服务器返回无效的重定向地址", error)
                 }
-                if (currentUri.scheme.equals("https", true) && nextUri.scheme.equals("http", true)) {
+                if (RedirectPolicy.isHttpsDowngrade(currentUri, nextUri)) {
                     throw IOException("已拒绝 HTTPS 降级到 HTTP 的重定向")
                 }
-                if (!sameOrigin(currentUri, nextUri)) {
-                    val sensitive = setOf("authorization", "proxy-authorization", "cookie", "cookie2")
-                    headers.keys.filter { it.lowercase() in sensitive }.toList().forEach(headers::remove)
+                if (!RedirectPolicy.sameOrigin(currentUri, nextUri)) {
+                    RedirectPolicy.stripSensitiveHeaders(headers)
                 }
                 currentUri = nextUri
                 redirectCount++
@@ -206,14 +205,6 @@ class NetworkClient(
         return uri.normalize()
     }
 
-    private fun sameOrigin(first: URI, second: URI): Boolean =
-        first.scheme.equals(second.scheme, true) &&
-            first.host.equals(second.host, true) &&
-            effectivePort(first) == effectivePort(second)
-
-    private fun effectivePort(uri: URI): Int =
-        if (uri.port != -1) uri.port else if (uri.scheme.equals("https", true)) 443 else 80
-
     private companion object {
         const val MAX_REDIRECTS = 3
         val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
@@ -278,4 +269,24 @@ internal object NetworkAddressPolicy {
     private fun isIpv4Mapped(bytes: ByteArray): Boolean =
         bytes.size == 16 && (0 until 10).all { bytes[it].toInt() == 0 } &&
             bytes[10].toInt() == -1 && bytes[11].toInt() == -1
+}
+
+/** Pure redirect rules are internal so security behavior can be regression-tested. */
+internal object RedirectPolicy {
+    private val sensitiveHeaders = setOf("authorization", "proxy-authorization", "cookie", "cookie2")
+
+    fun sameOrigin(first: URI, second: URI): Boolean =
+        first.scheme.equals(second.scheme, true) &&
+            first.host.equals(second.host, true) &&
+            effectivePort(first) == effectivePort(second)
+
+    fun isHttpsDowngrade(first: URI, second: URI): Boolean =
+        first.scheme.equals("https", true) && second.scheme.equals("http", true)
+
+    fun stripSensitiveHeaders(headers: MutableMap<String, String>) {
+        headers.keys.filter { it.lowercase() in sensitiveHeaders }.toList().forEach(headers::remove)
+    }
+
+    private fun effectivePort(uri: URI): Int =
+        if (uri.port != -1) uri.port else if (uri.scheme.equals("https", true)) 443 else 80
 }
