@@ -59,6 +59,30 @@ class PlaybackRedirectInterceptorTest {
     }
 
     @Test
+    fun doesNotSendStreamCredentialsToIndependentExternalResource() = withServers(2) { servers ->
+        val streamOrigin = servers[0]
+        val externalResource = servers[1]
+        externalResource.enqueue(MockResponse().setResponseCode(200).setBody("subtitle"))
+
+        val response = client(
+            streamOrigin.url("/master.m3u8"),
+            mapOf(
+                "Authorization" to "Bearer private",
+                "Cookie" to "sid=private",
+                "X-Api-Key" to "private-key",
+                "X-Trace-Id" to "trace-2"
+            )
+        ).newCall(Request.Builder().url(externalResource.url("/captions.vtt")).build()).execute()
+
+        response.use { assertEquals("subtitle", it.body?.string()) }
+        val request = externalResource.takeRequest()
+        assertNull(request.getHeader("Authorization"))
+        assertNull(request.getHeader("Cookie"))
+        assertNull(request.getHeader("X-Api-Key"))
+        assertEquals("trace-2", request.getHeader("X-Trace-Id"))
+    }
+
+    @Test
     fun rejectsFourthRedirectAfterThreeHops() = withServers(1) { servers ->
         val server = servers.single()
         repeat(4) { index ->
