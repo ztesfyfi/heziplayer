@@ -273,7 +273,19 @@ internal object NetworkAddressPolicy {
 /** Pure redirect rules are internal so security behavior can be regression-tested. */
 internal object RedirectPolicy {
     const val MAX_REDIRECTS = 3
-    private val sensitiveHeaders = setOf("authorization", "proxy-authorization", "cookie", "cookie2")
+    private val sensitiveHeaders = setOf(
+        "authorization",
+        "proxy-authorization",
+        "cookie",
+        "cookie2",
+        "api-key",
+        "x-api-key",
+        "x-auth-token",
+        "x-access-token",
+        "x-amz-security-token",
+        "x-goog-api-key",
+        "x-subscription-token"
+    )
 
     fun sameOrigin(first: URI, second: URI): Boolean =
         first.scheme.equals(second.scheme, true) &&
