@@ -120,7 +120,7 @@ class IptvSourceRepositoryTest {
     @Test
     fun legacyPlaintextPlaylistAndEpgAreEncryptedOnFirstRead() = runBlocking {
         val dao = FakeDao()
-        val playlist = "#EXTM3U\\n#EXTINF:-1,频道\\nhttps://stream.example/live.m3u8"
+        val playlist = "#EXTM3U\n#EXTINF:-1,频道\nhttps://stream.example/live.m3u8"
         val epg = """<tv><programme channel="cctv1" start="20261230120000 +0000" stop="20261230130000 +0000"><title>新闻</title></programme></tv>"""
         dao.rows["legacy"] = IptvSourceEntity(
             id = "legacy", name = "旧数据", format = IptvFormat.M3U.name,
@@ -171,7 +171,7 @@ class IptvSourceRepositoryTest {
         val dao = FakeDao()
         dao.rows["saved"] = IptvSourceEntity(
             id = "saved", name = "直播", format = IptvFormat.M3U.name,
-            content = "#EXTM3U\\n#EXTINF:-1,频道\\nhttps://stream.example/live.m3u8",
+            content = "#EXTM3U\n#EXTINF:-1,频道\nhttps://stream.example/live.m3u8",
             updatedAtEpochMs = 1L
         )
         val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient(), FakeCipher())
