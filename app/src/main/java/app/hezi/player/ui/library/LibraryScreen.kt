@@ -72,9 +72,9 @@ import app.hezi.player.ui.theme.TextMain
 import app.hezi.player.ui.home.HomeViewModel
 import app.hezi.player.ui.home.HomeScreen
 import app.hezi.player.ui.home.BrowseScreen
-import app.hezi.player.ui.components.EmptyState
 import app.hezi.player.ui.detail.DetailViewModel
 import app.hezi.player.ui.detail.DetailScreen
+import app.hezi.player.ui.components.EmptyState
 import app.hezi.player.ui.search.SearchViewModel
 import app.hezi.player.ui.settings.SettingsViewModel
 import app.hezi.player.ui.settings.SettingsScreen
@@ -136,18 +136,24 @@ internal fun LibraryScreen(onOpenDetail: (String) -> Unit) {
                 Text("我的收藏", color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(10.dp))
                 current.value.favorites.forEach { favorite ->
-                    var focused by rememberSaveable("favorite-" + favorite.stableId) { mutableStateOf(false) }
+                    var focused by rememberSaveable("favorite-" + favorite.media.stableId) { mutableStateOf(false) }
                     Row(
                         Modifier.fillMaxWidth().padding(bottom = 8.dp)
                             .onFocusChanged { focused = it.isFocused }
                             .border(2.dp, if (focused) Accent else Color.Transparent, RoundedCornerShape(12.dp))
                             .background(SurfaceBg, RoundedCornerShape(12.dp))
-                            .clickable { onOpenDetail(favorite.stableId) }
+                            .clickable { onOpenDetail(favorite.media.stableId) }
                             .focusable()
                             .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(favorite.title, color = TextMain, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        Text(favorite.media.title, color = TextMain, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        when (favorite.sourceState) {
+                            FavoriteSourceState.DISABLED -> Text("数据源已停用", color = TextMuted, fontSize = 11.sp)
+                            FavoriteSourceState.REMOVED -> Text("数据源已删除", color = Color(0xFFFF8A80), fontSize = 11.sp)
+                            FavoriteSourceState.AVAILABLE,
+                            FavoriteSourceState.NOT_APPLICABLE -> Unit
+                        }
                         Text("›", color = Accent, fontSize = 22.sp)
                     }
                 }
@@ -155,4 +161,3 @@ internal fun LibraryScreen(onOpenDetail: (String) -> Unit) {
         }
     }
 }
-
