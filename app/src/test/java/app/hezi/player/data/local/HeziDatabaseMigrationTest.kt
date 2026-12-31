@@ -107,6 +107,7 @@ class HeziDatabaseMigrationTest {
             db.execSQL("CREATE INDEX index_config_snapshots_subscriptionId ON config_snapshots(subscriptionId)")
             db.execSQL("CREATE INDEX index_config_snapshots_subscriptionId_createdAtEpochMs ON config_snapshots(subscriptionId, createdAtEpochMs)")
             db.execSQL("INSERT INTO iptv_sources VALUES ('legacy-playlist', 'Legacy', 'M3U', '#EXTM3U\\n#EXTINF:-1,Legacy\\nhttps://example.com/live.m3u8', 1, 0, 10, '<tv/>', 11)")
+            db.execSQL("CREATE TABLE room_master_table (id INTEGER PRIMARY KEY, identity_hash TEXT)")
             db.execSQL("INSERT INTO room_master_table (id, identity_hash) VALUES (42, 'f08ff9ad1e01c00bbe58f7fe46f31443')")
             db.execSQL("PRAGMA user_version = 4")
         }
