@@ -21,7 +21,7 @@ import app.hezi.player.domain.repository.MediaRepository
 import app.hezi.player.domain.repository.MediaSection
 import app.hezi.player.ui.state.MediaScreenState
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharedFlow
@@ -62,7 +62,7 @@ class HomeViewModelTest {
                     updatedAtEpochMs = 1L
                 )
             )
-            val network = DelayedNetworkTextClient()
+            val network = GatedNetworkTextClient()
             val subscriptions = MediaHubSubscriptionRepository(
                 database,
                 network,
@@ -77,12 +77,13 @@ class HomeViewModelTest {
 
             runCurrent()
             val firstState = viewModel.state.first { it is MediaScreenState.Content }
-            runCurrent()
+            network.requestStarted.await()
             assertTrue(firstState is MediaScreenState.Content)
             assertEquals(listOf("manual-local-site"), (firstState as MediaScreenState.Content).value.map { it.id })
             assertEquals(1, media.homeLoads)
             assertEquals(1, network.requests)
 
+            network.releaseResponse()
             advanceUntilIdle()
 
             val finalState = viewModel.state.value
@@ -122,8 +123,14 @@ class HomeViewModelTest {
         override fun report(category: AppErrorCategory, message: String, cause: Throwable?) = Unit
     }
 
-    private class DelayedNetworkTextClient : NetworkTextClient {
+    private class GatedNetworkTextClient : NetworkTextClient {
         var requests = 0
+        val requestStarted = CompletableDeferred<Unit>()
+        private val responseGate = CompletableDeferred<Unit>()
+
+        fun releaseResponse() {
+            responseGate.complete(Unit)
+        }
 
         override suspend fun getTextResponse(
             address: String,
@@ -137,7 +144,8 @@ class HomeViewModelTest {
         ): NetworkTextResponse {
             requests += 1
             assertEquals(NetworkAccessPolicy.USER_CONFIGURED, accessPolicy)
-            delay(1_000)
+            requestStarted.complete(Unit)
+            responseGate.await()
             val body = """{"sites":[{"key":"nas","name":"NAS","type":1,"api":"https://nas.example/api.php","searchable":1,"quickSearch":1}]}"""
             return NetworkTextResponse(200, body, "\"etag-1\"", null, "1")
         }
