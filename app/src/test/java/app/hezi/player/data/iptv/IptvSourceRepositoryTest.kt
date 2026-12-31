@@ -19,6 +19,7 @@ import org.robolectric.RobolectricTestRunner
 class IptvSourceRepositoryTest {
     private class FakeDao : IptvSourceDao {
         val rows = linkedMapOf<String, IptvSourceEntity>()
+        var beforeEncryptedUpdate: (() -> Unit)? = null
         override fun observeAll(): Flow<List<IptvSourceEntity>> = flowOf(rows.values.toList())
         override suspend fun getAll(): List<IptvSourceEntity> = rows.values.toList()
         override suspend fun getById(id: String): IptvSourceEntity? = rows[id]
@@ -32,7 +33,9 @@ class IptvSourceRepositoryTest {
             return 1
         }
         override suspend fun updateEncryptedContent(id: String, content: String, epgContent: String?, updatedAt: Long): Int {
+            beforeEncryptedUpdate?.invoke()
             val row = rows[id] ?: return 0
+            if (row.contentEncrypted) return 0
             rows[id] = row.copy(content = content, epgContent = epgContent, contentEncrypted = true, updatedAtEpochMs = updatedAt)
             return 1
         }
@@ -135,6 +138,31 @@ class IptvSourceRepositoryTest {
         assertTrue(dao.rows.getValue("legacy").epgContent!!.startsWith("test:"))
     }
 
+
+    @Test
+    fun concurrentLazyMigrationDoesNotOverwriteNewerEpgPayload() = runBlocking {
+        val dao = FakeDao()
+        val cipher = FakeCipher()
+        val sourceId = "legacy-race"
+        val oldPlaylist = "#EXTM3U\\n#EXTINF:-1,旧频道\\nhttps://stream.example/old.m3u8"
+        val oldEpg = """<tv><programme channel="cctv1" start="20261230120000 +0000" stop="20261230130000 +0000"><title>旧节目</title></programme></tv>"""
+        val newEpg = """<tv><programme channel="cctv1" start="20261230120000 +0000" stop="20261230130000 +0000"><title>新节目</title></programme></tv>"""
+        dao.rows[sourceId] = IptvSourceEntity(
+            id = sourceId, name = "旧源", format = IptvFormat.M3U.name,
+            content = oldPlaylist, epgContent = oldEpg, updatedAtEpochMs = 1L
+        )
+        dao.beforeEncryptedUpdate = {
+            dao.rows[sourceId] = dao.rows.getValue(sourceId).copy(
+                content = cipher.encrypt(oldPlaylist, "hezi-iptv-v1:$sourceId:playlist"),
+                epgContent = cipher.encrypt(newEpg, "hezi-iptv-v1:$sourceId:epg"),
+                contentEncrypted = true
+            )
+        }
+        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient(), cipher)
+
+        assertEquals("旧频道", repository.loadGroups(sourceId).single().channels.single().name)
+        assertEquals(newEpg, cipher.decrypt(dao.rows.getValue(sourceId).epgContent!!, "hezi-iptv-v1:$sourceId:epg"))
+    }
 
     @Test
     fun newlyImportedEpgIsEncryptedBeforeRoomUpdate() = runBlocking {
