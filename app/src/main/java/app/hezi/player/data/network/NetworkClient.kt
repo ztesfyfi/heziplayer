@@ -55,7 +55,9 @@ class NetworkClient(
         .followRedirects(false)
         .followSslRedirects(false)
         .retryOnConnectionFailure(true)
-        .build()
+        .build(),
+    private val dns: Dns = Dns.SYSTEM,
+    private val addressAllowed: (InetAddress, NetworkAccessPolicy) -> Boolean = NetworkAddressPolicy::isAllowed
 ) : NetworkTextClient {
     suspend fun getText(
         address: String,
@@ -104,7 +106,7 @@ class NetworkClient(
         val headers = requestHeaders.toMutableMap()
         var redirectCount = 0
         val requestClient = client.newBuilder()
-            .dns(PolicyDns(accessPolicy))
+            .dns(PolicyDns(accessPolicy, dns, addressAllowed))
             .apply { if (readTimeoutMs != null) readTimeout(readTimeoutMs.toLong(), TimeUnit.MILLISECONDS) }
             .build()
 
@@ -212,12 +214,13 @@ class NetworkClient(
 
 private class PolicyDns(
     private val policy: NetworkAccessPolicy,
-    private val delegate: Dns = Dns.SYSTEM
+    private val delegate: Dns,
+    private val addressAllowed: (InetAddress, NetworkAccessPolicy) -> Boolean
 ) : Dns {
     override fun lookup(hostname: String): List<InetAddress> {
         val addresses = delegate.lookup(hostname)
         if (addresses.isEmpty()) throw UnknownHostException("DNS 未返回地址：$hostname")
-        val rejected = addresses.firstOrNull { !NetworkAddressPolicy.isAllowed(it, policy) }
+        val rejected = addresses.firstOrNull { !addressAllowed(it, policy) }
         if (rejected != null) {
             throw UnknownHostException("目标地址不符合网络访问策略：$hostname -> ${rejected.hostAddress}")
         }
