@@ -2,6 +2,7 @@ package app.hezi.player.data.iptv
 
 import app.hezi.player.data.local.dao.IptvSourceDao
 import app.hezi.player.data.network.NetworkClient
+import java.util.Base64
 import app.hezi.player.data.local.entity.IptvSourceEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -30,13 +31,29 @@ class IptvSourceRepositoryTest {
             rows[id] = row.copy(epgContent = content, epgUpdatedAtEpochMs = updatedAt)
             return 1
         }
+        override suspend fun updateEncryptedContent(id: String, content: String, epgContent: String?, updatedAt: Long): Int {
+            val row = rows[id] ?: return 0
+            rows[id] = row.copy(content = content, epgContent = epgContent, contentEncrypted = true, updatedAtEpochMs = updatedAt)
+            return 1
+        }
         override suspend fun remove(id: String) { rows.remove(id) }
+    }
+
+    private class FakeCipher : IptvContentCipher {
+        override fun encrypt(plainText: String, associatedData: String): String =
+            "test:" + Base64.getEncoder().encodeToString((associatedData + "|" + plainText).toByteArray())
+        override fun decrypt(cipherText: String, associatedData: String): String {
+            require(cipherText.startsWith("test:"))
+            val decoded = String(Base64.getDecoder().decode(cipherText.removePrefix("test:")))
+            require(decoded.startsWith(associatedData + "|")) { "AAD mismatch" }
+            return decoded.removePrefix(associatedData + "|")
+        }
     }
 
     @Test
     fun importedPlaylistIsPersistedAndCanBeLoadedAgain() = runBlocking {
         val dao = FakeDao()
-        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient())
+        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient(), FakeCipher())
         val result = repository.importPlaylist(
             "测试直播",
             IptvFormat.M3U,
@@ -45,6 +62,8 @@ class IptvSourceRepositoryTest {
 
         assertEquals(1, result.channelCount)
         assertEquals(1, dao.rows.size)
+        assertTrue(dao.rows.values.single().content.startsWith("test:"))
+        assertTrue(dao.rows.values.single().contentEncrypted)
         assertEquals("新闻台", repository.loadGroups(result.id).single().channels.single().name)
     }
 
@@ -94,6 +113,44 @@ class IptvSourceRepositoryTest {
             throw AssertionError("Expected missing source to be rejected")
         } catch (error: IllegalStateException) {
             assertTrue(error.message.orEmpty().contains("已删除"))
+        }
+    }
+
+
+    @Test
+    fun legacyPlaintextPlaylistAndEpgAreEncryptedOnFirstRead() = runBlocking {
+        val dao = FakeDao()
+        val playlist = "#EXTM3U\\n#EXTINF:-1,频道\\nhttps://stream.example/live.m3u8"
+        val epg = """<tv><programme channel="cctv1" start="20261230120000 +0000" stop="20261230130000 +0000"><title>新闻</title></programme></tv>"""
+        dao.rows["legacy"] = IptvSourceEntity(
+            id = "legacy", name = "旧数据", format = IptvFormat.M3U.name,
+            content = playlist, epgContent = epg, updatedAtEpochMs = 1L
+        )
+        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient(), FakeCipher())
+
+        assertEquals("频道", repository.loadGroups("legacy").single().channels.single().name)
+        assertTrue(dao.rows.getValue("legacy").contentEncrypted)
+        assertTrue(dao.rows.getValue("legacy").content.startsWith("test:"))
+        assertEquals("新闻", repository.loadEpg("legacy").programmes.getValue("cctv1").single().title)
+        assertTrue(dao.rows.getValue("legacy").epgContent!!.startsWith("test:"))
+    }
+
+    @Test
+    fun encryptedPayloadCannotBeReadWithWrongAssociatedData() = runBlocking {
+        val dao = FakeDao()
+        val cipher = FakeCipher()
+        dao.rows["protected"] = IptvSourceEntity(
+            id = "protected", name = "加密", format = IptvFormat.M3U.name,
+            content = cipher.encrypt("#EXTM3U", "hezi-iptv-v1:other-id:playlist"),
+            contentEncrypted = true, updatedAtEpochMs = 1L
+        )
+        val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient(), cipher)
+
+        try {
+            repository.loadGroups("protected")
+            throw AssertionError("Expected AAD mismatch")
+        } catch (error: IllegalArgumentException) {
+            assertTrue(dao.rows.getValue("protected").content.contains("test:"))
         }
     }
 
