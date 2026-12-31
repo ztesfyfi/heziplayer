@@ -143,7 +143,7 @@ class IptvSourceRepositoryTest {
         val repository = IptvSourceRepository(dao, IptvPlaylistParser(), XmlTvEpgParser(), NetworkClient(), cipher)
         val source = repository.importPlaylist(
             "直播", IptvFormat.M3U,
-            "#EXTM3U\\n#EXTINF:-1,频道\\nhttps://stream.example/live.m3u8"
+            "#EXTM3U\n#EXTINF:-1,频道\nhttps://stream.example/live.m3u8"
         )
         val xml = """<tv><programme channel="cctv1" start="20261230120000 +0000" stop="20261230130000 +0000"><title>加密节目</title></programme></tv>"""
 
