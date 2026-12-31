@@ -122,7 +122,7 @@ class NetworkClient(
                 val location = response.header("Location")
                 response.close()
                 if (location.isNullOrBlank()) throw IOException("服务器重定向缺少 Location")
-                if (redirectCount >= MAX_REDIRECTS) throw IOException("服务器重定向次数超过 $MAX_REDIRECTS 次")
+                if (redirectCount >= RedirectPolicy.MAX_REDIRECTS) throw IOException("服务器重定向次数超过 ${RedirectPolicy.MAX_REDIRECTS} 次")
 
                 val nextUri = try {
                     validateHttpUri(currentUri.resolve(location).toString())
@@ -206,7 +206,6 @@ class NetworkClient(
     }
 
     private companion object {
-        const val MAX_REDIRECTS = 3
         val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
     }
 }
@@ -273,6 +272,7 @@ internal object NetworkAddressPolicy {
 
 /** Pure redirect rules are internal so security behavior can be regression-tested. */
 internal object RedirectPolicy {
+    const val MAX_REDIRECTS = 3
     private val sensitiveHeaders = setOf("authorization", "proxy-authorization", "cookie", "cookie2")
 
     fun sameOrigin(first: URI, second: URI): Boolean =
