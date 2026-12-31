@@ -147,7 +147,15 @@ internal fun LibraryScreen(onOpenDetail: (String) -> Unit) {
                             .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(favorite.title, color = TextMain, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        Column(Modifier.weight(1f)) {
+                            Text(favorite.title, color = TextMain, fontSize = 14.sp)
+                            when (favorite.sourceState) {
+                                app.hezi.player.domain.local.FavoriteSourceState.AVAILABLE -> Unit
+                                app.hezi.player.domain.local.FavoriteSourceState.DISABLED -> Text("数据源已停用", color = TextMuted, fontSize = 11.sp)
+                                app.hezi.player.domain.local.FavoriteSourceState.REMOVED -> Text("数据源已删除", color = TextMuted, fontSize = 11.sp)
+                                app.hezi.player.domain.local.FavoriteSourceState.UNSUPPORTED -> Text("当前数据源类型暂不支持播放", color = TextMuted, fontSize = 11.sp)
+                            }
+                        }
                         Text("›", color = Accent, fontSize = 22.sp)
                     }
                 }
