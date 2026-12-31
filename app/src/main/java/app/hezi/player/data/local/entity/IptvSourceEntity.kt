@@ -1,5 +1,6 @@
 package app.hezi.player.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -15,5 +16,5 @@ data class IptvSourceEntity(
     val updatedAtEpochMs: Long,
     val epgContent: String? = null,
     val epgUpdatedAtEpochMs: Long? = null,
-    val contentEncrypted: Boolean = false
+    @ColumnInfo(defaultValue = "0") val contentEncrypted: Boolean = false
 )
