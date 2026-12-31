@@ -1,17 +1,18 @@
 package app.hezi.player.data.playback
 
 import java.io.IOException
+import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.Response
 
 /**
- * Applies the same redirect boundary to every Media3 HTTP request, including manifests,
- * media segments, encryption keys and external subtitle resources.
- *
- * OkHttp's automatic redirects are disabled on the playback client; this interceptor
- * resolves and validates each hop before issuing the next request.
+ * Applies the configured stream headers only to the stream's origin (sensitive headers)
+ * and safe headers to external hosts. The same policy covers manifests, segments, keys,
+ * and subtitle requests because they all use the Media3 OkHttp DataSource.
  */
 internal class PlaybackRedirectInterceptor(
+    private val streamOrigin: HttpUrl,
+    private val streamHeaders: Map<String, String>,
     private val maxRedirects: Int = MAX_REDIRECTS
 ) : Interceptor {
     init {
@@ -19,7 +20,7 @@ internal class PlaybackRedirectInterceptor(
     }
 
     override fun intercept(chain: Interceptor.Chain): Response {
-        var request = chain.request()
+        var request = applyStreamHeaders(chain.request())
         var redirectCount = 0
 
         while (true) {
@@ -49,16 +50,23 @@ internal class PlaybackRedirectInterceptor(
                 throw IOException("已拒绝播放地址从 HTTPS 降级到 HTTP")
             }
 
-            val nextRequest = request.newBuilder().url(nextUrl).apply {
-                if (!PlaybackRedirectPolicy.sameOrigin(request.url, nextUrl)) {
-                    PlaybackRedirectPolicy.SENSITIVE_HEADERS.forEach { header -> removeHeader(header) }
-                }
-            }.build()
-
             response.close()
-            request = nextRequest
+            request = applyStreamHeaders(request.newBuilder().url(nextUrl).build())
             redirectCount++
         }
+    }
+
+    private fun applyStreamHeaders(request: okhttp3.Request): okhttp3.Request {
+        val sameAsStreamOrigin = PlaybackRedirectPolicy.sameOrigin(streamOrigin, request.url)
+        return request.newBuilder().apply {
+            streamHeaders.forEach { (name, value) ->
+                if (sameAsStreamOrigin || name.lowercase() !in PlaybackRedirectPolicy.SENSITIVE_HEADERS) {
+                    header(name, value)
+                } else {
+                    removeHeader(name)
+                }
+            }
+        }.build()
     }
 
     private companion object {
@@ -69,24 +77,24 @@ internal class PlaybackRedirectInterceptor(
 
 internal object PlaybackRedirectPolicy {
     val SENSITIVE_HEADERS = setOf(
-        "Authorization",
-        "Proxy-Authorization",
-        "Cookie",
-        "Cookie2",
-        "Api-Key",
-        "X-Api-Key",
-        "X-Auth-Token",
-        "X-Access-Token",
-        "X-Amz-Security-Token",
-        "X-Goog-Api-Key",
-        "X-Subscription-Token"
+        "authorization",
+        "proxy-authorization",
+        "cookie",
+        "cookie2",
+        "api-key",
+        "x-api-key",
+        "x-auth-token",
+        "x-access-token",
+        "x-amz-security-token",
+        "x-goog-api-key",
+        "x-subscription-token"
     )
 
-    fun sameOrigin(first: okhttp3.HttpUrl, second: okhttp3.HttpUrl): Boolean =
+    fun sameOrigin(first: HttpUrl, second: HttpUrl): Boolean =
         first.scheme == second.scheme &&
             first.host.equals(second.host, ignoreCase = true) &&
             first.port == second.port
 
-    fun isHttpsDowngrade(first: okhttp3.HttpUrl, second: okhttp3.HttpUrl): Boolean =
+    fun isHttpsDowngrade(first: HttpUrl, second: HttpUrl): Boolean =
         first.isHttps && !second.isHttps
 }
