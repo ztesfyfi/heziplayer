@@ -79,7 +79,7 @@ class HeziDatabaseMigrationTest {
             .build()
         try {
             val migrated = version5.iptvSourceDao().getById("legacy-playlist")
-            assertEquals("#EXTM3U\\n#EXTINF:-1,Legacy\\nhttps://example.com/live.m3u8", migrated?.content)
+            assertEquals("#EXTM3U\n#EXTINF:-1,Legacy\nhttps://example.com/live.m3u8", migrated?.content)
             assertEquals("<tv/>", migrated?.epgContent)
             assertEquals(false, migrated?.contentEncrypted)
         } finally {
@@ -106,7 +106,7 @@ class HeziDatabaseMigrationTest {
             db.execSQL("CREATE TABLE config_snapshots (id TEXT NOT NULL, subscriptionId TEXT NOT NULL, payloadJson TEXT NOT NULL, etag TEXT, lastModified TEXT, sha256 TEXT NOT NULL, sourceCount INTEGER NOT NULL, createdAtEpochMs INTEGER NOT NULL, PRIMARY KEY(id), FOREIGN KEY(subscriptionId) REFERENCES config_subscriptions(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
             db.execSQL("CREATE INDEX index_config_snapshots_subscriptionId ON config_snapshots(subscriptionId)")
             db.execSQL("CREATE INDEX index_config_snapshots_subscriptionId_createdAtEpochMs ON config_snapshots(subscriptionId, createdAtEpochMs)")
-            db.execSQL("INSERT INTO iptv_sources VALUES ('legacy-playlist', 'Legacy', 'M3U', '#EXTM3U\\n#EXTINF:-1,Legacy\\nhttps://example.com/live.m3u8', 1, 0, 10, '<tv/>', 11)")
+            db.execSQL("INSERT INTO iptv_sources VALUES ('legacy-playlist', 'Legacy', 'M3U', '#EXTM3U\n#EXTINF:-1,Legacy\nhttps://example.com/live.m3u8', 1, 0, 10, '<tv/>', 11)")
             db.execSQL("CREATE TABLE room_master_table (id INTEGER PRIMARY KEY, identity_hash TEXT)")
             db.execSQL("INSERT INTO room_master_table (id, identity_hash) VALUES (42, 'f08ff9ad1e01c00bbe58f7fe46f31443')")
             db.execSQL("PRAGMA user_version = 4")
