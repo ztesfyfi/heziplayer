@@ -13,6 +13,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import okhttp3.OkHttpClient
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import app.hezi.player.domain.error.AppErrorCategory
 import app.hezi.player.domain.error.AppErrorReporter
@@ -84,10 +85,9 @@ class Media3PlaybackCoordinator(
             val playbackHttpClient = OkHttpClient.Builder()
                 .followRedirects(false)
                 .followSslRedirects(false)
-                .addInterceptor(PlaybackRedirectInterceptor())
+                .addInterceptor(PlaybackRedirectInterceptor(stream.url.toHttpUrl(), stream.headers))
                 .build()
             val httpFactory = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(playbackHttpClient)
-                .setDefaultRequestProperties(stream.headers)
             val dataSourceFactory = DefaultDataSource.Factory(appContext, httpFactory)
             val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
             val subtitleConfigurations = stream.subtitles.mapNotNull { subtitle ->
