@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
@@ -38,7 +39,7 @@ import org.robolectric.RobolectricTestRunner
 class HomeViewModelTest {
     @Test
     fun persistedHomeContentIsPublishedBeforeSubscriptionRefreshCompletes() = runTest {
-        Dispatchers.setMain(Dispatchers.Main)
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = Room.inMemoryDatabaseBuilder(context, HeziDatabase::class.java)
             .allowMainThreadQueries()
