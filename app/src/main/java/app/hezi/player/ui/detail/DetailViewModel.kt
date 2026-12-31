@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.hezi.player.domain.error.AppErrorCategory
 import app.hezi.player.domain.error.AppErrorReporter
+import app.hezi.player.domain.error.MediaSourceUnavailableException
 import app.hezi.player.domain.local.LocalMediaStore
 import app.hezi.player.domain.local.SavedMedia
 import app.hezi.player.domain.model.MediaDetail
@@ -29,6 +30,8 @@ class DetailViewModel(
     private val mutableIsFavorite = MutableStateFlow(false)
     val isFavorite: StateFlow<Boolean> = mutableIsFavorite.asStateFlow()
     private var favoriteObservation: Job? = null
+    private val mutablePlaybackError = MutableStateFlow<String?>(null)
+    val playbackError: StateFlow<String?> = mutablePlaybackError.asStateFlow()
 
     fun load(itemId: String) {
         favoriteObservation?.cancel()
@@ -51,12 +54,23 @@ class DetailViewModel(
 
     fun resolvePlaybackUrl(episodeId: String, onResolved: (PlaybackUrl) -> Unit) {
         viewModelScope.launch {
+            mutablePlaybackError.value = null
             try {
                 onResolved(repository.resolvePlaybackUrl(episodeId))
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
-                errorReporter.report(AppErrorCategory.PLAYBACK, "播放地址解析失败：${error.message.orEmpty()}", error)
+                val category = if (error is MediaSourceUnavailableException) {
+                    AppErrorCategory.SOURCE_CONFIG
+                } else {
+                    AppErrorCategory.PLAYBACK
+                }
+                val message = when (error) {
+                    is MediaSourceUnavailableException -> "该播放线路所属数据源已停用或删除，请返回刷新数据源后选择其他线路。"
+                    else -> "播放地址解析失败：${error.message.orEmpty()}"
+                }
+                mutablePlaybackError.value = message
+                errorReporter.report(category, message, error)
             }
         }
     }
