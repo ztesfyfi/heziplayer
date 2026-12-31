@@ -2,6 +2,8 @@ package app.hezi.player.domain.local
 
 import kotlinx.coroutines.flow.Flow
 
+enum class FavoriteSourceState { AVAILABLE, DISABLED, REMOVED, UNSUPPORTED }
+
 data class SavedMedia(
     val stableId: String,
     val providerId: String,
@@ -9,7 +11,8 @@ data class SavedMedia(
     val title: String,
     val posterUrl: String? = null,
     val mediaKind: String = "MOVIE",
-    val savedAtEpochMs: Long
+    val savedAtEpochMs: Long,
+    val sourceState: FavoriteSourceState = FavoriteSourceState.AVAILABLE
 )
 
 data class WatchProgress(
