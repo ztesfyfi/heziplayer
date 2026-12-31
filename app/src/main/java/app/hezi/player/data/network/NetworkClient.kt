@@ -43,9 +43,8 @@ interface NetworkTextClient {
 }
 
 /**
- * Shared HTTP client. USER_CONFIGURED is for explicitly entered endpoints such as
- * NAS/Docker/LAN servers. Redirects are deliberately disabled; every request is
- * validated against the DNS addresses OkHttp will actually connect to.
+ * Shared HTTP client. Each redirect target is resolved and DNS-validated independently.
+ * USER_CONFIGURED remains available for explicitly entered NAS/Docker/LAN endpoints.
  */
 class NetworkClient(
     private val client: OkHttpClient = OkHttpClient.Builder()
@@ -91,33 +90,97 @@ class NetworkClient(
         acceptedStatusCodes: Set<Int>
     ): NetworkTextResponse {
         require(maxBytes > 0) { "maxBytes must be positive" }
-        val uri = runCatching { URI(address) }.getOrNull()
-        require(
-            uri != null &&
-                (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) &&
-                !uri.host.isNullOrBlank() &&
-                uri.rawUserInfo.isNullOrBlank()
-        ) { "远程地址必须是有效的 HTTP(S) URL，且不能包含账号密码" }
-
-        val requestBuilder = Request.Builder()
-            .url(address)
-            .get()
-            .header("Accept", accept)
-            .header("User-Agent", userAgent)
+        require(requestHeaders.keys.none { it.equals("Host", true) || it.equals("Content-Length", true) }) {
+            "不允许覆盖受保护的请求头"
+        }
         requestHeaders.forEach { (name, value) ->
             require(name.matches(Regex("[A-Za-z0-9-]{1,64}"))) { "无效的请求头名称" }
             require(value.length <= 4096 && !value.contains('\r') && !value.contains('\n')) {
                 "无效的请求头值"
             }
-            requestBuilder.header(name, value)
         }
+
+        var currentUri = validateHttpUri(address)
+        val headers = requestHeaders.toMutableMap()
+        var redirectCount = 0
         val requestClient = client.newBuilder()
             .dns(PolicyDns(accessPolicy))
             .apply { if (readTimeoutMs != null) readTimeout(readTimeoutMs.toLong(), TimeUnit.MILLISECONDS) }
             .build()
 
-        return suspendCancellableCoroutine { continuation ->
-            val call = requestClient.newCall(requestBuilder.build())
+        while (true) {
+            val requestBuilder = Request.Builder()
+                .url(currentUri.toString())
+                .get()
+                .header("Accept", accept)
+                .header("User-Agent", userAgent)
+            headers.forEach { (name, value) -> requestBuilder.header(name, value) }
+
+            val response = executeOnce(requestClient.newCall(requestBuilder.build()))
+            val status = response.code
+            if (status in REDIRECT_CODES) {
+                val location = response.header("Location")
+                response.close()
+                if (location.isNullOrBlank()) throw IOException("服务器重定向缺少 Location")
+                if (redirectCount >= RedirectPolicy.MAX_REDIRECTS) throw IOException("服务器重定向次数超过 ${RedirectPolicy.MAX_REDIRECTS} 次")
+
+                val nextUri = try {
+                    validateHttpUri(currentUri.resolve(location).toString())
+                } catch (error: IllegalArgumentException) {
+                    throw IOException("服务器返回无效的重定向地址", error)
+                }
+                if (RedirectPolicy.isHttpsDowngrade(currentUri, nextUri)) {
+                    throw IOException("已拒绝 HTTPS 降级到 HTTP 的重定向")
+                }
+                if (!RedirectPolicy.sameOrigin(currentUri, nextUri)) {
+                    RedirectPolicy.stripSensitiveHeaders(headers)
+                }
+                currentUri = nextUri
+                redirectCount++
+                continue
+            }
+
+            return response.use { res ->
+                if (status in 300..399 && status != 304) {
+                    throw IOException("服务器返回不支持的重定向（HTTP $status）")
+                }
+                if (status !in acceptedStatusCodes) {
+                    throw IOException("远程请求失败（HTTP $status）")
+                }
+                val text = if (status == 304) null else {
+                    val body = res.body ?: throw IOException("服务器返回空响应")
+                    if (body.contentLength() > maxBytes) {
+                        throw IOException("远程响应超过 ${maxBytes / (1024 * 1024)} MiB 限制")
+                    }
+                    body.byteStream().use { input ->
+                        val output = ByteArrayOutputStream(minOf(maxBytes, 64 * 1024))
+                        val buffer = ByteArray(8 * 1024)
+                        var total = 0
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            if (total + count > maxBytes) {
+                                throw IOException("远程响应超过 ${maxBytes / (1024 * 1024)} MiB 限制")
+                            }
+                            output.write(buffer, 0, count)
+                            total += count
+                        }
+                        output.toString(Charsets.UTF_8.name())
+                    }
+                }
+                NetworkTextResponse(
+                    statusCode = status,
+                    body = text,
+                    etag = res.header("ETag"),
+                    lastModified = res.header("Last-Modified"),
+                    publishVersion = res.header("X-MediaHub-Publish-Version")
+                )
+            }
+        }
+    }
+
+    private suspend fun executeOnce(call: Call): Response =
+        suspendCancellableCoroutine { continuation ->
             continuation.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, error: IOException) {
@@ -125,51 +188,25 @@ class NetworkClient(
                 }
 
                 override fun onResponse(call: Call, response: Response) {
-                    try {
-                        val result = response.use { res ->
-                            val status = res.code
-                            if (status in 300..399 && status != 304) {
-                                throw IOException("服务器返回重定向（HTTP $status），已拒绝跟随")
-                            }
-                            if (status !in acceptedStatusCodes) {
-                                throw IOException("远程请求失败（HTTP $status）")
-                            }
-                            val text = if (status == 304) null else {
-                                val body = res.body ?: throw IOException("服务器返回空响应")
-                                if (body.contentLength() > maxBytes) {
-                                    throw IOException("远程响应超过 ${maxBytes / (1024 * 1024)} MiB 限制")
-                                }
-                                body.byteStream().use { input ->
-                                    val output = ByteArrayOutputStream(minOf(maxBytes, 64 * 1024))
-                                    val buffer = ByteArray(8 * 1024)
-                                    var total = 0
-                                    while (true) {
-                                        val count = input.read(buffer)
-                                        if (count < 0) break
-                                        if (total + count > maxBytes) {
-                                            throw IOException("远程响应超过 ${maxBytes / (1024 * 1024)} MiB 限制")
-                                        }
-                                        output.write(buffer, 0, count)
-                                        total += count
-                                    }
-                                    output.toString(Charsets.UTF_8.name())
-                                }
-                            }
-                            NetworkTextResponse(
-                                statusCode = status,
-                                body = text,
-                                etag = res.header("ETag"),
-                                lastModified = res.header("Last-Modified"),
-                                publishVersion = res.header("X-MediaHub-Publish-Version")
-                            )
-                        }
-                        if (continuation.isActive) continuation.resume(result)
-                    } catch (error: Throwable) {
-                        if (continuation.isActive) continuation.resumeWithException(error)
-                    }
+                    if (continuation.isActive) continuation.resume(response)
+                    else response.close()
                 }
             })
         }
+
+    private fun validateHttpUri(value: String): URI {
+        val uri = runCatching { URI(value) }.getOrNull()
+        require(
+            uri != null &&
+                (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) &&
+                !uri.host.isNullOrBlank() &&
+                uri.rawUserInfo.isNullOrBlank()
+        ) { "远程地址必须是有效的 HTTP(S) URL，且不能包含账号密码" }
+        return uri.normalize()
+    }
+
+    private companion object {
+        val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
     }
 }
 
@@ -231,4 +268,25 @@ internal object NetworkAddressPolicy {
     private fun isIpv4Mapped(bytes: ByteArray): Boolean =
         bytes.size == 16 && (0 until 10).all { bytes[it].toInt() == 0 } &&
             bytes[10].toInt() == -1 && bytes[11].toInt() == -1
+}
+
+/** Pure redirect rules are internal so security behavior can be regression-tested. */
+internal object RedirectPolicy {
+    const val MAX_REDIRECTS = 3
+    private val sensitiveHeaders = setOf("authorization", "proxy-authorization", "cookie", "cookie2")
+
+    fun sameOrigin(first: URI, second: URI): Boolean =
+        first.scheme.equals(second.scheme, true) &&
+            first.host.equals(second.host, true) &&
+            effectivePort(first) == effectivePort(second)
+
+    fun isHttpsDowngrade(first: URI, second: URI): Boolean =
+        first.scheme.equals("https", true) && second.scheme.equals("http", true)
+
+    fun stripSensitiveHeaders(headers: MutableMap<String, String>) {
+        headers.keys.filter { it.lowercase() in sensitiveHeaders }.toList().forEach(headers::remove)
+    }
+
+    private fun effectivePort(uri: URI): Int =
+        if (uri.port != -1) uri.port else if (uri.scheme.equals("https", true)) 443 else 80
 }
