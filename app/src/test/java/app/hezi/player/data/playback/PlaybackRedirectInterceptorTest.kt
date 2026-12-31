@@ -18,11 +18,8 @@ class PlaybackRedirectInterceptorTest {
         server.enqueue(MockResponse().setResponseCode(302).addHeader("Location", "../segments/1.ts"))
         server.enqueue(MockResponse().setResponseCode(200).setBody("segment"))
 
-        val response = client().newCall(
-            Request.Builder()
-                .url(server.url("/hls/master.m3u8"))
-                .header("Range", "bytes=0-99")
-                .build()
+        val response = client(server.url("/hls/master.m3u8"), mapOf("Range" to "bytes=0-99")).newCall(
+            Request.Builder().url(server.url("/hls/master.m3u8")).build()
         ).execute()
 
         response.use { assertEquals("segment", it.body?.string()) }
@@ -39,16 +36,16 @@ class PlaybackRedirectInterceptorTest {
         first.enqueue(MockResponse().setResponseCode(302).addHeader("Location", second.url("/media.ts")))
         second.enqueue(MockResponse().setResponseCode(200).setBody("ok"))
 
-        val response = client().newCall(
-            Request.Builder()
-                .url(first.url("/playlist.m3u8"))
-                .header("Authorization", "Bearer private")
-                .header("Cookie", "sid=private")
-                .header("X-Api-Key", "private-key")
-                .header("X-Subscription-Token", "private-token")
-                .header("X-Trace-Id", "trace-1")
-                .build()
-        ).execute()
+        val response = client(
+            first.url("/playlist.m3u8"),
+            mapOf(
+                "Authorization" to "Bearer private",
+                "Cookie" to "sid=private",
+                "X-Api-Key" to "private-key",
+                "X-Subscription-Token" to "private-token",
+                "X-Trace-Id" to "trace-1"
+            )
+        ).newCall(Request.Builder().url(first.url("/playlist.m3u8")).build()).execute()
 
         response.use { assertEquals("ok", it.body?.string()) }
         val original = first.takeRequest()
@@ -69,7 +66,7 @@ class PlaybackRedirectInterceptorTest {
         }
 
         val error = assertThrows(IOException::class.java) {
-            client().newCall(Request.Builder().url(server.url("/start")).build()).execute()
+            client(server.url("/start"), emptyMap()).newCall(Request.Builder().url(server.url("/start")).build()).execute()
         }
         assertTrue(error.message.orEmpty().contains("超过 3 次"))
         repeat(4) { server.takeRequest() }
@@ -86,15 +83,15 @@ class PlaybackRedirectInterceptorTest {
         )
     }
 
-    private fun client() = OkHttpClient.Builder()
+    private fun client(origin: okhttp3.HttpUrl, headers: Map<String, String>) = OkHttpClient.Builder()
         .followRedirects(false)
         .followSslRedirects(false)
-        .addInterceptor(PlaybackRedirectInterceptor())
+        .addInterceptor(PlaybackRedirectInterceptor(origin, headers))
         .build()
 
     private inline fun withServers(count: Int, block: (List<MockWebServer>) -> Unit) {
         val servers = List(count) { MockWebServer() }
-        servers.forEach(MockWebServer::start)
+        servers.forEach { it.start() }
         try {
             block(servers)
         } finally {
