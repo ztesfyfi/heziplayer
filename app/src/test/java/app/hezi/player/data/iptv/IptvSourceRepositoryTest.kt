@@ -144,7 +144,7 @@ class IptvSourceRepositoryTest {
         val dao = FakeDao()
         val cipher = FakeCipher()
         val sourceId = "legacy-race"
-        val oldPlaylist = "#EXTM3U\\n#EXTINF:-1,旧频道\\nhttps://stream.example/old.m3u8"
+        val oldPlaylist = "#EXTM3U\n#EXTINF:-1,旧频道\nhttps://stream.example/old.m3u8"
         val oldEpg = """<tv><programme channel="cctv1" start="20261230120000 +0000" stop="20261230130000 +0000"><title>旧节目</title></programme></tv>"""
         val newEpg = """<tv><programme channel="cctv1" start="20261230120000 +0000" stop="20261230130000 +0000"><title>新节目</title></programme></tv>"""
         dao.rows[sourceId] = IptvSourceEntity(
