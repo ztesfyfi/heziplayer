@@ -23,7 +23,6 @@ import app.hezi.player.ui.state.MediaScreenState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -76,19 +75,19 @@ class HomeViewModelTest {
             val viewModel = HomeViewModel(media, NoopErrorReporter(), subscriptions)
 
             runCurrent()
-            val firstState = viewModel.state.first { it is MediaScreenState.Content }
-            network.requestStarted.await()
-            assertTrue(firstState is MediaScreenState.Content)
-            assertEquals(listOf("manual-local-site"), (firstState as MediaScreenState.Content).value.map { it.id })
-            assertEquals(1, media.homeLoads)
-            assertEquals(1, network.requests)
+            val firstState = viewModel.state.value
+            assertTrue("Expected local Room content before subscription response; state=$firstState", firstState is MediaScreenState.Content)
+            assertTrue("Expected subscription request to be held before response", network.requestStarted.isCompleted)
+            assertEquals("Only the persisted manual site should be visible initially", listOf("manual-local-site"), (firstState as MediaScreenState.Content).value.map { it.id })
+            assertEquals("Home should load Room content once before network refresh", 1, media.homeLoads)
+            assertEquals("Exactly one subscription request should be in flight", 1, network.requests)
 
             network.releaseResponse()
             advanceUntilIdle()
 
             val finalState = viewModel.state.value
             assertTrue(finalState is MediaScreenState.Content)
-            assertEquals(setOf("manual-local-site"), (firstState as MediaScreenState.Content).value.map { it.id }.toSet())
+            assertEquals("The original first emission must remain the local-only snapshot", setOf("manual-local-site"), (firstState as MediaScreenState.Content).value.map { it.id }.toSet())
             assertEquals(2, (finalState as MediaScreenState.Content).value.size)
             assertTrue((finalState as MediaScreenState.Content).value.any { it.id != "manual-local-site" })
             assertEquals(2, media.homeLoads)
