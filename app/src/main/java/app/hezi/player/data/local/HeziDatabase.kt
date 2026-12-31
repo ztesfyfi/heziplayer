@@ -26,7 +26,7 @@ import app.hezi.player.data.local.entity.WatchProgressEntity
         ConfigSubscriptionEntity::class,
         ConfigSnapshotEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class HeziDatabase : RoomDatabase() {
@@ -53,6 +53,12 @@ abstract class HeziDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE iptv_sources ADD COLUMN epgContent TEXT")
                 db.execSQL("ALTER TABLE iptv_sources ADD COLUMN epgUpdatedAtEpochMs INTEGER")
+            }
+        }
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Existing v4 rows stay readable as plaintext and are encrypted lazily on first access.
+                db.execSQL("ALTER TABLE iptv_sources ADD COLUMN contentEncrypted INTEGER NOT NULL DEFAULT 0")
             }
         }
         val MIGRATION_3_4 = object : Migration(3, 4) {
