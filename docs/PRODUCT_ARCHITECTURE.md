@@ -79,7 +79,7 @@ The IPTV capability should include:
 - Import and refresh of user-provided M3U/M3U8 and TXT playlists; Xtream Codes integration as a separate provider.
 - Channel groups, channel search, favorites, custom ordering, hidden channels, and logo handling.
 - XMLTV EPG import, scheduled refresh, timezone handling, channel-ID matching, current/next program, and program timeline.
-- Per-source headers and supported authentication settings, with credentials protected in local storage.
+- Per-source headers and supported authentication settings, with credentials protected using Android Keystore AES-GCM encryption at rest. Legacy plaintext playlist and EPG payloads are encrypted lazily on first read; if the Keystore key is unavailable, reads fail closed without deleting or overwriting the stored ciphertext.
 - Channel health/status checks and clear distinction between unavailable source, network failure, and unsupported stream.
 - Live channel playback through Media3 for direct streams; WebView only for actual web-player pages.
 
