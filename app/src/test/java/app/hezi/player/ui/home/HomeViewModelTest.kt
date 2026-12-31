@@ -26,7 +26,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -74,8 +75,10 @@ class HomeViewModelTest {
             val media = RoomBackedMediaRepository(database)
             val viewModel = HomeViewModel(media, NoopErrorReporter(), subscriptions)
 
-            runCurrent()
-            val firstState = viewModel.state.value
+            val firstState = withTimeout(5_000) {
+                viewModel.state.first { it is MediaScreenState.Content }
+            }
+            withTimeout(5_000) { network.requestStarted.await() }
             assertTrue("Expected local Room content before subscription response; state=$firstState", firstState is MediaScreenState.Content)
             assertTrue("Expected subscription request to be held before response", network.requestStarted.isCompleted)
             assertEquals("Only the persisted manual site should be visible initially", listOf("manual-local-site"), (firstState as MediaScreenState.Content).value.map { it.id })
