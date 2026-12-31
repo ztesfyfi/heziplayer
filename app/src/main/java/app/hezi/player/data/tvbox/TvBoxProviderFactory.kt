@@ -7,8 +7,8 @@ import org.json.JSONObject
 class TvBoxProviderFactory(
     private val localStore: LocalMediaStore,
     private val networkClient: NetworkClient
-) {
-    suspend fun createEnabled(): List<TvBoxProvider> =
+) : TvBoxProviderSource {
+    override suspend fun createEnabled(): List<TvBoxProvider> =
         localStore.getEnabledTvBoxSites().mapNotNull { site ->
             when (site.apiType) {
                 "MACCMS_JSON" -> {
