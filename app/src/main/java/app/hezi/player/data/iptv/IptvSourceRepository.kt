@@ -69,7 +69,9 @@ class IptvSourceRepository(
         withContext(Dispatchers.Default) {
             val activeIds = rows.mapTo(HashSet()) { it.id }
             synchronized(summaryCache) { summaryCache.keys.retainAll(activeIds) }
-            rows.map { summarize(decodeAndMigrate(it)) }
+            val summaries = ArrayList<IptvSourceSummary>(rows.size)
+            for (row in rows) summaries += summarize(decodeAndMigrate(row))
+            summaries
         }
     }
 
