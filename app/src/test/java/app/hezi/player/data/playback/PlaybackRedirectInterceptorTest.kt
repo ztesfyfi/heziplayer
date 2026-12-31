@@ -79,9 +79,9 @@ class PlaybackRedirectInterceptorTest {
     @Test
     fun rejectsHttpsDowngradeAtPolicyBoundary() {
         assertTrue(
-            PlaybackRedirectPolicy.isHttpsDowngradeForTest(
-                "https://media.example/master.m3u8",
-                "http://media.example/master.m3u8"
+            PlaybackRedirectPolicy.isHttpsDowngrade(
+                okhttp3.HttpUrl.get("https://media.example/master.m3u8"),
+                okhttp3.HttpUrl.get("http://media.example/master.m3u8")
             )
         )
     }
