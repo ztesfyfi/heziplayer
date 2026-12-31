@@ -102,6 +102,7 @@ internal fun DetailScreen(
     val viewModel: DetailViewModel = koinViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val isFavorite by viewModel.isFavorite.collectAsStateWithLifecycle()
+    val playbackError by viewModel.playbackError.collectAsStateWithLifecycle()
     LaunchedEffect(itemId) { viewModel.load(itemId) }
 
     Row(
@@ -116,6 +117,9 @@ internal fun DetailScreen(
             modifier = Modifier.clickable(onClick = viewModel::toggleFavorite).focusable()
                 .background(SurfaceBg, RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 8.dp)
         )
+    }
+    playbackError?.let { message ->
+        Text(message, color = Color(0xFFFF8A80), fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
     }
     Spacer(Modifier.height(18.dp))
     when (val current = state) {
