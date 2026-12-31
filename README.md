@@ -82,7 +82,7 @@ Room database: `hezi-player.db`, schema version 5. Migrations 1→2 through 4→
 | `tvbox_sites` | Imported TVBox site definitions and enable/order state |
 | `iptv_sources` | IPTV playlist/source definitions and encrypted playlist/EPG content |
 
-DataStore stores playback engine, speed, preferred quality, subtitle settings, resume/autoplay behavior, and the WebView URL template. The generated Room schema artifact and migration verification are available from CI; the v5 schema JSON is committed with the migration change.
+DataStore stores playback engine, speed, preferred quality, subtitle settings, resume/autoplay behavior, and the WebView URL template. The generated Room schema artifact and migration verification are available from CI; the v5 schema JSON is pending generated-artifact review.
 
 ## Architecture
 
