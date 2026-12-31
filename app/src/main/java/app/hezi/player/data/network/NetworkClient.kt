@@ -46,7 +46,7 @@ interface NetworkTextClient {
  * Shared HTTP client. Each redirect target is resolved and DNS-validated independently.
  * USER_CONFIGURED remains available for explicitly entered NAS/Docker/LAN endpoints.
  */
-class NetworkClient(
+class NetworkClient internal constructor(
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
