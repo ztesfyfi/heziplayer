@@ -64,15 +64,18 @@ class RedirectPolicyTest {
             "Cookie2" to "legacy=secret",
             "Proxy-Authorization" to "Basic secret",
             "If-None-Match" to "etag-value",
-            "X-Api-Key" to "configured-key"
+            "X-Api-Key" to "configured-key",
+            "api-key" to "configured-key-2",
+            "X-Auth-Token" to "auth-secret",
+            "X-Access-Token" to "access-secret",
+            "X-Amz-Security-Token" to "aws-session-secret"
         )
 
         RedirectPolicy.stripSensitiveHeaders(headers)
 
         assertEquals(
             mapOf(
-                "If-None-Match" to "etag-value",
-                "X-Api-Key" to "configured-key"
+                "If-None-Match" to "etag-value"
             ),
             headers
         )
