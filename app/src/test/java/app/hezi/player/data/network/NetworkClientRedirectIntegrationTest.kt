@@ -113,7 +113,10 @@ class NetworkClientRedirectIntegrationTest {
     }
 
     private fun client() = NetworkClient(
-        dns = Dns { listOf(InetAddress.getByName("127.0.0.1")) },
+        dns = object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> =
+                listOf(InetAddress.getByName("127.0.0.1"))
+        },
         // MockWebServer deliberately binds loopback; production validation remains unchanged.
         addressAllowed = { _, _ -> true }
     )
