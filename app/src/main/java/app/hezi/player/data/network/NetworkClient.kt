@@ -95,7 +95,7 @@ class NetworkClient(
         }
         requestHeaders.forEach { (name, value) ->
             require(name.matches(Regex("[A-Za-z0-9-]{1,64}"))) { "无效的请求头名称" }
-            require(value.length <= 4096 && !value.contains('\\r') && !value.contains('\\n')) {
+            require(value.length <= 4096 && !value.contains('\r') && !value.contains('\n')) {
                 "无效的请求头值"
             }
         }
