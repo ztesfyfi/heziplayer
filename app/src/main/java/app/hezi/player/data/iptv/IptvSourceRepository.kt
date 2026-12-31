@@ -214,8 +214,14 @@ class IptvSourceRepository(
         val updated = dao.updateEncryptedContent(
             row.id, encryptedPlaylist, encryptedEpg, System.currentTimeMillis()
         )
-        check(updated == 1) { "IPTV 数据源已删除，未能完成本地加密迁移" }
-        return row.copy(contentEncrypted = true)
+        if (updated == 1) return row.copy(contentEncrypted = true)
+
+        // Another reader may have completed the same migration. Reload rather than
+        // overwriting a newer EPG payload with the stale plaintext row we originally read.
+        val latest = dao.getById(row.id)
+            ?: throw IllegalStateException("IPTV 数据源已删除，未能完成本地加密迁移")
+        check(latest.contentEncrypted) { "IPTV 数据源加密迁移状态发生变化，请重试" }
+        return decodeAndMigrate(latest)
     }
 
     private fun aad(sourceId: String, field: String): String = "hezi-iptv-v1:$sourceId:$field"
