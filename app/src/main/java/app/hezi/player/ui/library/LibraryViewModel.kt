@@ -6,6 +6,8 @@ import app.hezi.player.domain.local.LocalMediaStore
 import app.hezi.player.domain.error.AppErrorCategory
 import app.hezi.player.domain.error.AppErrorReporter
 import app.hezi.player.domain.local.SavedMedia
+import app.hezi.player.domain.local.FavoriteSourceState
+import app.hezi.player.domain.local.SavedTvBoxSite
 import app.hezi.player.domain.local.WatchProgress
 import app.hezi.player.ui.state.MediaScreenState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,8 +34,13 @@ class LibraryViewModel(
         viewModelScope.launch {
             combine(
                 localStore.observeFavorites(),
-                localStore.observeContinueWatching()
-            ) { favorites, progress -> LibraryContent(favorites, progress) }
+                localStore.observeContinueWatching(),
+                localStore.observeTvBoxSites()
+            ) { favorites, progress, sites ->
+                LibraryContent(favorites.map { favorite ->
+                    favorite.copy(sourceState = favoriteSourceState(favorite.providerId, sites))
+                }, progress)
+            }
                 .catch { cause ->
                     if (cause is CancellationException) throw cause
                     errorReporter.report(AppErrorCategory.STORAGE, "读取本地片库失败", cause)
@@ -72,4 +79,13 @@ class LibraryViewModel(
             }
         }
     }
+}
+
+
+internal fun favoriteSourceState(providerId: String, sites: List<SavedTvBoxSite>): FavoriteSourceState {
+    val site = sites.firstOrNull { it.id == providerId }
+        ?: return FavoriteSourceState.REMOVED
+    if (!site.enabled) return FavoriteSourceState.DISABLED
+    return if (site.apiType == "MACCMS_JSON") FavoriteSourceState.AVAILABLE
+    else FavoriteSourceState.UNSUPPORTED
 }
