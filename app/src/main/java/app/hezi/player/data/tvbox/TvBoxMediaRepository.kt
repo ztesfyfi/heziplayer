@@ -1,6 +1,7 @@
 package app.hezi.player.data.tvbox
 
 import app.hezi.player.domain.error.AppErrorCategory
+import app.hezi.player.domain.error.MediaSourceUnavailableException
 import app.hezi.player.domain.error.AppErrorReporter
 import app.hezi.player.domain.model.Episode
 import app.hezi.player.domain.model.MediaCategory
@@ -165,7 +166,7 @@ class TvBoxMediaRepository(
         val flag = parsedId.sourceFlag
         val playId = parsedId.playId
         val provider = providerFactory.createEnabled().firstOrNull { it.providerId == providerId }
-            ?: throw IllegalStateException("播放源已停用或不存在")
+            ?: throw MediaSourceUnavailableException()
         return runCatchingCancellable {
             provider.loadPlayUrl(flag, playId).let { PlaybackUrl(it.url, it.headers) }
         }.onFailure { report(it, "解析播放地址失败") }.getOrThrow()
@@ -190,6 +191,7 @@ class TvBoxMediaRepository(
         val category = when (error) {
             is TvBoxNetworkException -> AppErrorCategory.NETWORK
             is TvBoxParseException -> AppErrorCategory.PARSING
+            is MediaSourceUnavailableException -> AppErrorCategory.SOURCE_CONFIG
             else -> AppErrorCategory.UNKNOWN
         }
         errorReporter.report(category, context + "：" + (error.message ?: "未知错误"), error)
