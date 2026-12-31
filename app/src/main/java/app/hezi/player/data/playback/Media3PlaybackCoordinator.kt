@@ -11,8 +11,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import okhttp3.OkHttpClient
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import app.hezi.player.domain.error.AppErrorCategory
 import app.hezi.player.domain.error.AppErrorReporter
@@ -81,8 +81,12 @@ class Media3PlaybackCoordinator(
             }
             require(uri.host?.isNotBlank() == true) { "视频地址无效" }
 
-            val httpFactory = DefaultHttpDataSource.Factory()
-                .setAllowCrossProtocolRedirects(false)
+            val playbackHttpClient = OkHttpClient.Builder()
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .addInterceptor(PlaybackRedirectInterceptor())
+                .build()
+            val httpFactory = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(playbackHttpClient)
                 .setDefaultRequestProperties(stream.headers)
             val dataSourceFactory = DefaultDataSource.Factory(appContext, httpFactory)
             val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
