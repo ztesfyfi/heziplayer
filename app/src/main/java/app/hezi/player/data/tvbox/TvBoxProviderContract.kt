@@ -4,6 +4,10 @@ package app.hezi.player.data.tvbox
  * TVBox remains the source and parsing compatibility layer.
  * Keep TVBox-specific JSON keys and parsing rules inside this package.
  */
+interface TvBoxProviderSource {
+    suspend fun createEnabled(): List<TvBoxProvider>
+}
+
 interface TvBoxProvider {
     val providerId: String
     val displayName: String

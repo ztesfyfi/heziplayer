@@ -24,7 +24,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeout
 
 class TvBoxMediaRepository(
-    private val providerFactory: TvBoxProviderFactory,
+    private val providerFactory: TvBoxProviderSource,
     private val errorReporter: AppErrorReporter
 ) : MediaRepository {
     override suspend fun getHomeSections(): List<MediaSection> {
