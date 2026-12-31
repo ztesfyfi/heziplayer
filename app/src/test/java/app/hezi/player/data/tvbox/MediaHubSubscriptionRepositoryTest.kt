@@ -178,6 +178,36 @@ class MediaHubSubscriptionRepositoryTest {
         assertNotNull(database.configSubscriptionDao().getById(second.id))
     }
 
+    @Test
+    fun restoreLatestSnapshotRebuildsOnlyOwnedSitesAndPreservesManualSites() = runBlocking {
+        val subscription = repository.addSubscription(
+            "Snapshot recovery",
+            "http://192.168.1.40:8767/p/private-token.json"
+        )
+        database.tvBoxSiteDao().upsert(standaloneSite("manual-site", null))
+        http.response = NetworkTextResponse(
+            200,
+            payload("snapshot-site"),
+            "\"snapshot-etag\"",
+            null,
+            "snapshot-v1"
+        )
+        assertTrue(repository.refresh(subscription.id) is SubscriptionRefreshResult.Updated)
+        val savedSnapshot = database.configSnapshotDao().getLatest(subscription.id)
+        assertNotNull(savedSnapshot)
+
+        // Simulate missing derived site rows while retaining the subscription's last-good snapshot.
+        database.tvBoxSiteDao().removeForSubscription(subscription.id)
+
+        assertTrue(repository.restoreLatestSnapshot(subscription.id))
+
+        val allSites = database.tvBoxSiteDao().observeAll().first()
+        assertTrue(allSites.any { it.id == "manual-site" && it.subscriptionId == null })
+        val restored = database.tvBoxSiteDao().getForSubscription(subscription.id)
+        assertEquals(listOf("snapshot-site"), restored.map { it.name })
+        assertEquals(savedSnapshot?.id, database.configSnapshotDao().getLatest(subscription.id)?.id)
+    }
+
     private fun payload(vararg keys: String): String =
         keys.joinToString(prefix = """{"sites":[""", separator = ",", postfix = """]}""") { key ->
             """{"key":"$key","name":"$key","type":1,"api":"https://$key.example/api.php","searchable":1,"quickSearch":1}"""
