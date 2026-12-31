@@ -14,11 +14,13 @@ import app.hezi.player.domain.model.PlaybackUrl
 import app.hezi.player.domain.repository.MediaRepository
 import app.hezi.player.domain.repository.MediaSection
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeout
 
 class TvBoxMediaRepository(
     private val providerFactory: TvBoxProviderFactory,
@@ -26,21 +28,45 @@ class TvBoxMediaRepository(
 ) : MediaRepository {
     override suspend fun getHomeSections(): List<MediaSection> {
         val providers = providerFactory.createEnabled()
-        return providers.flatMap { provider ->
-            val categories = runCatchingCancellable { provider.loadCategories().take(3) }
-                .onFailure { report(it, "加载站点分类失败：${provider.displayName}") }
-                .getOrDefault(emptyList())
-            categories.mapNotNull { category ->
-                runCatchingCancellable {
-                    val items = provider.loadCategory(category.id, page = 1).map { it.toDomain(provider.providerId) }
+        if (providers.isEmpty()) return emptyList()
+
+        // Keep slow or unreachable providers from serially blocking the entire home screen.
+        // The semaphore bounds concurrent provider work while awaitAll preserves provider order.
+        val semaphore = Semaphore(permits = HOME_PROVIDER_CONCURRENCY)
+        return coroutineScope {
+            providers.map { provider ->
+                async {
+                    semaphore.withPermit {
+                        loadHomeSections(provider)
+                    }
+                }
+            }.awaitAll().flatten()
+        }
+    }
+
+    private suspend fun loadHomeSections(provider: TvBoxProvider): List<MediaSection> {
+        val categories = runCatchingIsolated {
+            withTimeout(HOME_CATEGORIES_TIMEOUT_MS) {
+                provider.loadCategories().take(HOME_MAX_CATEGORIES_PER_PROVIDER)
+            }
+        }.onFailure {
+            report(it, "加载站点分类失败：${provider.displayName}")
+        }.getOrDefault(emptyList())
+
+        return categories.mapNotNull { category ->
+            runCatchingIsolated {
+                withTimeout(HOME_CATEGORY_TIMEOUT_MS) {
+                    val items = provider.loadCategory(category.id, page = 1)
+                        .map { it.toDomain(provider.providerId) }
                     if (items.isEmpty()) null else MediaSection(
                         id = "${provider.providerId}:${category.id}",
                         title = "${provider.displayName} · ${category.name}",
                         items = items
                     )
-                }.onFailure { report(it, "加载分类内容失败：${provider.displayName} / ${category.name}") }
-                    .getOrNull()
-            }
+                }
+            }.onFailure {
+                report(it, "加载分类内容失败：${provider.displayName} / ${category.name}")
+            }.getOrNull()
         }
     }
 
@@ -168,7 +194,25 @@ class TvBoxMediaRepository(
         }
         errorReporter.report(category, context + "：" + (error.message ?: "未知错误"), error)
     }
+
+    private companion object {
+        const val HOME_PROVIDER_CONCURRENCY = 3
+        const val HOME_MAX_CATEGORIES_PER_PROVIDER = 3
+        const val HOME_CATEGORIES_TIMEOUT_MS = 12_000L
+        const val HOME_CATEGORY_TIMEOUT_MS = 15_000L
+    }
 }
+
+private suspend fun <T> runCatchingIsolated(block: suspend () -> T): Result<T> =
+    try {
+        Result.success(block())
+    } catch (error: TimeoutCancellationException) {
+        Result.failure(error)
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Throwable) {
+        Result.failure(error)
+    }
 
 private suspend fun <T> runCatchingCancellable(block: suspend () -> T): Result<T> =
     try {
