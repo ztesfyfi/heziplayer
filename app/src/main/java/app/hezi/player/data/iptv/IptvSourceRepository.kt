@@ -181,7 +181,7 @@ class IptvSourceRepository(
                 accept = "application/vnd.apple.mpegurl, application/xml, text/xml, text/plain, */*",
                 // These URLs are explicitly entered by the user. Permit Docker, NAS and LAN
                 // endpoints (including private IPv4, IPv6 ULA and link-local addresses).
-                // Redirects remain disabled and DNS results are validated by PolicyDns.
+                // Redirects are followed manually only after each target is URI- and DNS/IP-policy validated.
                 accessPolicy = NetworkAccessPolicy.USER_CONFIGURED
             )
         } catch (error: IOException) {
