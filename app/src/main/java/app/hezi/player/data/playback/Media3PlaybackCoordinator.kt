@@ -11,7 +11,6 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import app.hezi.player.domain.error.AppErrorCategory
@@ -81,9 +80,7 @@ class Media3PlaybackCoordinator(
             }
             require(uri.host?.isNotBlank() == true) { "视频地址无效" }
 
-            val httpFactory = DefaultHttpDataSource.Factory()
-                .setAllowCrossProtocolRedirects(false)
-                .setDefaultRequestProperties(stream.headers)
+            val httpFactory = PlaybackHttpDataSourceFactory.create(stream)
             val dataSourceFactory = DefaultDataSource.Factory(appContext, httpFactory)
             val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
             val subtitleConfigurations = stream.subtitles.mapNotNull { subtitle ->
@@ -106,10 +103,21 @@ class Media3PlaybackCoordinator(
                 .setUri(uri)
                 .setSubtitleConfigurations(subtitleConfigurations)
                 .build()
-            val current = player ?: ExoPlayer.Builder(appContext)
+            // The redirect interceptor captures this stream's origin and headers.
+            // Never reuse a player created for a previous stream, or HLS/DASH child
+            // requests may keep using stale credentials and redirect policy.
+            val previousTrackSelectionParameters = player?.trackSelectionParameters
+            player?.let { previous ->
+                previous.removeListener(listener)
+                previous.release()
+            }
+            val current = ExoPlayer.Builder(appContext)
                 .setMediaSourceFactory(mediaSourceFactory)
                 .build()
                 .also {
+                    previousTrackSelectionParameters?.let { parameters ->
+                        it.trackSelectionParameters = parameters
+                    }
                     player = it
                     it.addListener(listener)
                 }
