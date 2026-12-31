@@ -51,7 +51,7 @@ internal class PlaybackRedirectInterceptor(
 
             val nextRequest = request.newBuilder().url(nextUrl).apply {
                 if (!PlaybackRedirectPolicy.sameOrigin(request.url, nextUrl)) {
-                    PlaybackRedirectPolicy.SENSITIVE_HEADERS.forEach(::removeHeader)
+                    PlaybackRedirectPolicy.SENSITIVE_HEADERS.forEach { header -> removeHeader(header) }
                 }
             }.build()
 
